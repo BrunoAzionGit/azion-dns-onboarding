@@ -1,0 +1,11 @@
+Record name,Type,Routing policy,Alias,Value/Route traffic to,TTL (seconds)
+example.com,A,Simple,No,192.0.2.10,300
+example.com,NS,Simple,No,"ns-1.awsdns-01.org.
+ns-2.awsdns-02.com.",172800
+example.com,SOA,Simple,No,ns-1.awsdns-01.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400,900
+www.example.com,A,Simple,Yes,dualstack.my-elb-123.us-east-1.elb.amazonaws.com.,
+www.example.com,AAAA,Simple,Yes,dualstack.my-elb-123.us-east-1.elb.amazonaws.com.,
+example.com,MX,Simple,No,"10 mail.example.com.
+20 mail2.example.com.",3600
+example.com,TXT,Simple,No,"""v=spf1 include:_spf.example.net ~all""",3600
+\052.example.com,CNAME,Simple,No,www.example.com,300

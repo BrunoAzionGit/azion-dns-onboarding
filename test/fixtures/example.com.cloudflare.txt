@@ -1,0 +1,38 @@
+;;
+;; Domain:     example.com.
+;; Exported:   2026-10-21 18:00:00
+;;
+$ORIGIN example.com.
+
+;; SOA Record
+example.com	3600	IN	SOA	ns1.example-dns.net. hostmaster.example.com. (
+		2026102101 ; serial
+		10000      ; refresh
+		2400       ; retry
+		604800     ; expire
+		3600 )     ; minimum
+
+;; NS Records
+example.com.	86400	IN	NS	ns1.example-dns.net.
+example.com.	86400	IN	NS	ns2.example-dns.net.
+
+;; A Records
+example.com.	1	IN	A	192.0.2.10 ; cf_tags=cf-proxied:true
+blog.example.com.	1	IN	A	192.0.2.10 ; cf_tags=cf-proxied:true
+api.example.com.	1	IN	A	192.0.2.20 ; cf_tags=cf-proxied:true
+mail.example.com.	3600	IN	A	198.51.100.5 ; cf_tags=cf-proxied:false
+
+;; AAAA Records
+example.com.	300	IN	AAAA	2001:db8::10 ; cf_tags=cf-proxied:false
+
+;; CNAME Records
+www.example.com.	1	IN	CNAME	origin-lb.example.net. ; cf_tags=cf-proxied:true
+app.example.com.	1	IN	CNAME	origin-lb.example.net. ; cf_tags=cf-proxied:true
+
+;; MX Records
+example.com.	3600	IN	MX	10 mail.example.com.
+
+;; TXT Records
+example.com.	3600	IN	TXT	"v=spf1 include:_spf.example.net ~all"
+_dmarc.example.com.	3600	IN	TXT	"v=DMARC1; p=quarantine"
+s1._domainkey.example.com.	3600	IN	TXT	"k=rsa; p=MIIBIjANBgkqh" "kiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"

@@ -1,0 +1,75 @@
+// Proxy mínimo entre o navegador e a API v4 da Azion.
+// Repassa só o que o wizard usa (allowlist de método + caminho), não guarda nem registra o token
+// e responde com CORS para a origem configurada.
+
+const UPSTREAM = 'https://api.azion.com/v4';
+
+const ALLOWED = [
+  ['GET', /^\/workspace\/dns\/zones$/],
+  ['POST', /^\/workspace\/dns\/zones$/],
+  ['GET', /^\/workspace\/dns\/zones\/\d+\/records$/],
+  ['POST', /^\/workspace\/dns\/zones\/\d+\/records$/],
+  ['GET', /^\/workspace\/tls\/certificates$/],
+  ['GET', /^\/workspace\/firewalls$/],
+  ['GET', /^\/workspace\/connectors$/],
+  ['POST', /^\/workspace\/connectors$/],
+  ['GET', /^\/workspace\/applications$/],
+  ['POST', /^\/workspace\/applications$/],
+  ['GET', /^\/workspace\/applications\/\d+\/(cache_settings|request_rules|response_rules)$/],
+  ['POST', /^\/workspace\/applications\/\d+\/(cache_settings|request_rules|response_rules)$/],
+  ['GET', /^\/workspace\/workloads$/],
+  ['POST', /^\/workspace\/workloads$/],
+  ['GET', /^\/workspace\/workloads\/\d+\/deployments$/],
+  ['POST', /^\/workspace\/workloads\/\d+\/deployments$/],
+];
+
+function corsHeaders(request, allowedOrigin) {
+  const origin = request.headers.get('Origin') || '';
+  const allow = allowedOrigin === '*' || origin === allowedOrigin ? origin || allowedOrigin : '';
+  return {
+    ...(allow ? { 'Access-Control-Allow-Origin': allow, Vary: 'Origin' } : {}),
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept',
+    'Access-Control-Max-Age': '600',
+  };
+}
+
+const json = (status, body, headers) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+
+export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = fetch } = {}) {
+  const cors = corsHeaders(request, allowedOrigin);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  const url = new URL(request.url);
+  const match = url.pathname.match(/^\/api\/v4(\/.*)$/);
+  if (!match) return json(404, { detail: 'Not found' }, cors);
+  const path = match[1].replace(/\/+$/, '');
+
+  if (!ALLOWED.some(([m, re]) => m === request.method && re.test(path))) {
+    return json(403, { detail: `Operação não permitida pelo proxy: ${request.method} ${path}` }, cors);
+  }
+
+  const auth = request.headers.get('Authorization') || '';
+  if (!/^Token \S+$/.test(auth)) return json(401, { detail: 'Envie o header Authorization: Token <personal token>' }, cors);
+
+  const init = {
+    method: request.method,
+    headers: { Authorization: auth, Accept: 'application/json' },
+  };
+  if (request.method === 'POST') {
+    const body = await request.text();
+    if (body.length > 256 * 1024) return json(413, { detail: 'Payload muito grande' }, cors);
+    init.headers['Content-Type'] = 'application/json';
+    init.body = body;
+  }
+
+  let upstream;
+  try {
+    upstream = await fetchImpl(`${UPSTREAM}${path}${url.search}`, init);
+  } catch {
+    return json(502, { detail: 'Falha ao contatar api.azion.com' }, cors);
+  }
+  const headers = { ...cors, 'Content-Type': upstream.headers.get('Content-Type') || 'application/json' };
+  return new Response(await upstream.text(), { status: upstream.status, headers });
+}

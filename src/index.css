@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+
+@layer components {
+  .card { @apply rounded-xl border border-ink-600 bg-ink-800; }
+  .input { @apply h-11 rounded-lg border border-ink-500 bg-ink-900 px-3 text-sm text-zinc-100 outline-none focus:border-brand; }
+  .btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand font-semibold text-ink-900 hover:bg-brand-soft; }
+  .btn-ghost { @apply btn border border-ink-500 bg-ink-700 text-zinc-100 hover:bg-ink-600; }
+  .label { @apply text-sm font-medium text-zinc-100; }
+  .muted { @apply text-sm text-zinc-400; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-xs; }
+}

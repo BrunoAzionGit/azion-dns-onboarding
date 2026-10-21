@@ -1,0 +1,114 @@
+import { useMemo, useState } from 'react';
+import { MOCK, makeClient } from './lib/client.js';
+import { DEFAULT_OPTIONS, defaultProxied, isManagedByAzion } from './lib/planner.js';
+import Step1Ingest from './steps/Step1Ingest.jsx';
+import Step2Zone from './steps/Step2Zone.jsx';
+import Step3Origins from './steps/Step3Origins.jsx';
+import Step4Workloads from './steps/Step4Workloads.jsx';
+import Step5Execute from './steps/Step5Execute.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+
+const STEPS = ['Ingestão', 'DNS Zone', 'Connectors', 'Workloads', 'Execução'];
+
+export default function App() {
+  const [step, setStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(0);
+
+  // O token vive só neste estado: nunca vai para storage, URL ou logs.
+  const [token, setToken] = useState('');
+  const client = useMemo(() => (token ? makeClient(token) : null), [token]);
+
+  const [ingest, setIngest] = useState(null); // { format, fileName, records, warnings, origin }
+  const [zone, setZone] = useState(null); // { id, domain, name } | { create: true, domain }
+  const [selected, setSelected] = useState(new Set());
+  const [proxiedByHost, setProxiedByHost] = useState({});
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
+  const [connectorOptions, setConnectorOptions] = useState({});
+  const [workloadOptions, setWorkloadOptions] = useState({});
+
+  const go = (n) => {
+    setStep(n);
+    setMaxStep((m) => Math.max(m, n));
+    window.scrollTo({ top: 0 });
+  };
+
+  const onIngested = (result, newToken) => {
+    setToken(newToken);
+    setIngest(result);
+    const { records } = result;
+    setSelected(new Set(records.filter((r) => !isManagedByAzion(r, result.origin || '')).map((r) => r.id)));
+    const proxied = {};
+    for (const r of records) if (defaultProxied(r, records, result.origin)) proxied[r.name] = true;
+    setProxiedByHost(proxied);
+    setZone(null);
+    setConnectorOptions({});
+    setWorkloadOptions({});
+    setMaxStep(1);
+    go(1);
+  };
+
+  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions };
+
+  return (
+    <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
+      <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <div className="flex items-center gap-2.5 text-[15px] font-semibold">
+            <span className="h-[22px] w-[22px] rounded-md bg-brand" aria-hidden="true" />
+            DNS Onboarding
+            {MOCK && <span className="rounded-md bg-violet-950 px-2 py-0.5 text-xs font-medium text-violet-300">modo demo</span>}
+          </div>
+          <nav aria-label="Etapas" className="flex flex-wrap gap-1">
+            {STEPS.map((label, i) => (
+              <button
+                key={label}
+                type="button"
+                disabled={i > maxStep}
+                onClick={() => go(i)}
+                aria-current={i === step ? 'step' : undefined}
+                aria-label={`Etapa ${i + 1}: ${label}`}
+                className={`flex items-center gap-2 rounded-full px-3 py-2 text-[13px] transition disabled:cursor-not-allowed ${
+                  i === step ? 'bg-brand text-ink-900' : i <= maxStep ? 'text-zinc-100 hover:bg-ink-700' : 'text-zinc-500'
+                }`}
+              >
+                <span className="font-mono">0{i + 1}</span>
+                <span className="hidden md:inline">{label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+        {step === 0 && <Step1Ingest initialToken={token} onDone={onIngested} />}
+        {step === 1 && (
+          <Step2Zone
+            {...shared}
+            setZone={setZone}
+            setSelected={setSelected}
+            onBack={() => go(0)}
+            onNext={() => go(2)}
+          />
+        )}
+        {step === 2 && (
+          <Step3Origins
+            {...shared}
+            setProxiedByHost={setProxiedByHost}
+            setOptions={setOptions}
+            setConnectorOptions={setConnectorOptions}
+            onBack={() => go(1)}
+            onNext={() => go(3)}
+          />
+        )}
+        {step === 3 && (
+          <Step4Workloads {...shared} setWorkloadOptions={setWorkloadOptions} onBack={() => go(2)} onNext={() => go(4)} />
+        )}
+        {step === 4 && (
+          <ErrorBoundary onBack={() => go(3)}>
+            <Step5Execute {...shared} onBack={() => go(3)} />
+          </ErrorBoundary>
+        )}
+      </main>
+    </div>
+  );
+}
