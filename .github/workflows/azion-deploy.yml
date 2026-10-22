@@ -76,15 +76,21 @@ jobs:
           azion -t ${{ secrets.AZION_PERSONAL_TOKEN }}  
           azion whoami
 
-      # O build roda direto no bundler: `azion build` passaria --preset react e trocaria o handler
-      # do proxy pelo handler padrão do preset (ver azion.config.mjs).
       - name: Azion Build
-        run: npm run build:edge
-
-      # You may add the --sync flag to sync local and remote resources
-      - name: Azion Deploy
         run: |
-          azion deploy --local --skip-build
+          azion build
+
+      # Etapa 1: SPA com o preset react.
+      - name: Azion Deploy (SPA)
+        run: |
+          azion deploy --local
+
+      # Etapa 2: Function do proxy em /api/*. Sempre depois da etapa 1, que reconcilia a Application
+      # com o manifest e pode desfazer a regra e a instância do proxy.
+      - name: Deploy do proxy (/api/*)
+        env:
+          AZION_TOKEN: ${{ secrets.AZION_PERSONAL_TOKEN }}
+        run: npm run deploy:proxy:apply
 
       - name: Commit Azion files
         run: |

@@ -29,8 +29,9 @@ npx vite --mode demo
 | `src/lib/mockTransport.js` | Transporte em memória do modo demo |
 | `src/steps/` | As 5 telas do wizard |
 | `proxy/handler.js` | Proxy com allowlist de métodos e caminhos, CORS restrito e sem log de token |
-| `edge/handler.js` | Entry da Azion Function (só `/api/*`) |
-| `azion.config.mjs` | Deploy: SPA no Storage + Function do proxy na mesma Application |
+| `edge/proxy-function.js` | Código da Azion Function do proxy (só `/api/*`) |
+| `scripts/deploy-proxy.mjs` | Etapa 2 do deploy: publica a Function, a instância e a regra `/api/*` |
+| `azion.config.mjs` | Etapa 1 do deploy: SPA com o preset `react` |
 
 ## Regras de negócio
 
@@ -44,19 +45,28 @@ npx vite --mode demo
 
 ## Deploy na Azion
 
-Uma única Application atende tudo:
+O deploy roda em duas etapas, as duas na mesma Application:
 
-- **SPA:** fica no Storage e é servida pelas regras do preset `react` (assets estáticos e fallback para `index.html`).
-- **API:** `/api/*` vai para a Function `dns-onboarding-proxy` (`edge/handler.js`). Como é o mesmo domínio, não há CORS.
+1. **SPA:** `azion deploy` com o preset `react`. Ele publica `dist/` no Storage e cria as regras de assets estáticos e o fallback para `index.html`.
+2. **Proxy:** `scripts/deploy-proxy.mjs` empacota `edge/proxy-function.js` e:
+   - cria (ou atualiza) a Function `dns-onboarding-proxy` e a instância dela;
+   - ajusta as 2 regras do preset para ignorar `/api/*`;
+   - cria a regra `Proxy da API v4`.
+
+   Como a SPA e a API ficam no mesmo domínio, não há CORS.
 
 ```bash
-npm run build:edge      # bundle local em .edge/ (não cria nada na conta)
-npm run deploy:azion    # build + azion deploy: cria Application, Function, bucket e Workload
+npm run deploy:spa                         # etapa 1 (azion deploy --local)
+AZION_TOKEN=... npm run deploy:proxy       # etapa 2, simulação: só leituras
+AZION_TOKEN=... npm run deploy:proxy:apply # etapa 2, publica
+AZION_TOKEN=... npm run deploy             # as duas etapas em sequência
 ```
 
-O build roda direto no bundler (`@aziontech/bundler@1.2.0`), e não via `azion build`. A CLI passa `--preset react` e troca o handler do proxy pelo handler padrão do preset.
+A etapa 2 é idempotente: numa nova execução, ela só atualiza o código da Function. Ela lê a Application de `azion/azion.json`, que a etapa 1 preenche, ou recebe `--app-id <id>`.
 
-No GitHub Actions, o workflow `.github/workflows/azion-deploy.yml` é manual (workflow_dispatch). Ele precisa do secret `AZION_PERSONAL_TOKEN` e roda testes, `build:edge` e `azion deploy --local --skip-build`.
+Rode sempre a etapa 2 depois da etapa 1. O `azion deploy` reconcilia a Application com o manifest e pode remover a instância e a regra do proxy, além de desfazer o ajuste das regras do preset.
+
+No GitHub Actions, o workflow `.github/workflows/azion-deploy.yml` é manual. Ele roda testes, a etapa 1 e a etapa 2 e usa o secret `AZION_PERSONAL_TOKEN`.
 
 ## Pontos a validar com uma conta real
 

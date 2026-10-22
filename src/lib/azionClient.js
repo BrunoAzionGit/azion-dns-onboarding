@@ -77,7 +77,18 @@ export function createAzionClient(request) {
     azion_list_response_rules: (appId) => listAll(request, `/workspace/applications/${appId}/response_rules`),
     azion_list_workload_deployments: (workloadId) => listAll(request, `/workspace/workloads/${workloadId}/deployments`),
 
+    // Leitura usada pelo deploy do proxy (scripts/deploy-proxy.mjs)
+    azion_get_application: (appId) => request('GET', `/workspace/applications/${appId}`),
+    azion_list_functions: () => listAll(request, '/workspace/functions'),
+    azion_list_function_instances: (appId) => listAll(request, `/workspace/applications/${appId}/functions`),
+
     // Escrita
+    azion_create_function: (body) => request('POST', '/workspace/functions', body),
+    azion_update_function: (functionId, body) => request('PATCH', `/workspace/functions/${functionId}`, body),
+    azion_update_application: (appId, body) => request('PATCH', `/workspace/applications/${appId}`, body),
+    azion_create_function_instance: (appId, body) => request('POST', `/workspace/applications/${appId}/functions`, body),
+    azion_update_request_rule: (appId, ruleId, body) =>
+      request('PATCH', `/workspace/applications/${appId}/request_rules/${ruleId}`, body),
     azion_create_dns_zone: (body) => request('POST', '/workspace/dns/zones', body),
     azion_create_dns_record: (zoneId, body) => request('POST', `/workspace/dns/zones/${zoneId}/records`, body),
     azion_create_connector: (body) => request('POST', '/workspace/connectors', body),

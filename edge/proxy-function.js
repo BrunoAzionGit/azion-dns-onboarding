@@ -1,5 +1,5 @@
-// Entry da Function publicada na Azion. Só recebe /api/* (regra no azion.config.mjs);
-// a SPA é servida direto do Storage pelas regras do preset react.
+// Código da Azion Function do proxy (etapa 2 do deploy). Só recebe /api/*, pela regra
+// "Proxy da API v4"; a SPA é servida direto do Storage pelas regras do preset react.
 import { handleRequest } from '../proxy/handler.js';
 
 export default {

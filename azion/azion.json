@@ -1,5 +1,5 @@
 {
-  "name": "ClaudeMigrationMCP",
+  "name": "azion-dns-onboarding",
   "bucket": "",
   "preset": "react",
   "env": "production",
