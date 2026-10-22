@@ -1,14 +1,15 @@
 {
   "name": "azion-dns-onboarding",
-  "bucket": "",
+  "bucket": "dns-onboarding",
   "preset": "react",
   "env": "production",
-  "prefix": "",
+  "prefix": "20261022005607",
   "rotate-prefix": true,
+  "not-first-run": true,
   "function": [],
   "application": {
-    "id": 0,
-    "name": "__DEFAULT__"
+    "id": 1792645565,
+    "name": "azion-dns-onboarding"
   },
   "domain": {
     "id": 0,
@@ -22,15 +23,41 @@
   "origin": null,
   "rules-engine": {
     "created": false,
-    "rules": null
+    "rules": [
+      {
+        "id": 1019739,
+        "name": "Deliver Static Assets and Set Cache Policy",
+        "phase": "request"
+      },
+      {
+        "id": 1019740,
+        "name": "Redirect to index.html",
+        "phase": "request"
+      }
+    ]
   },
-  "cache-settings": null,
+  "cache-settings": [
+    {
+      "id": 371747,
+      "name": "azion-dns-onboarding"
+    }
+  ],
   "workloads": {
-    "id": 0,
-    "name": "",
-    "domains": null,
-    "url": "",
-    "deployment_id": null
+    "id": 1792647073,
+    "name": "azion-dns-onboarding",
+    "domains": [],
+    "url": "https://6cu00ooarbu.map.azionedge.net",
+    "deployment_id": [
+      {
+        "id": 345519,
+        "name": "azion-dns-onboarding"
+      }
+    ]
   },
-  "connectors": null
+  "connectors": [
+    {
+      "id": 181769,
+      "name": "azion-dns-onboarding"
+    }
+  ]
 }

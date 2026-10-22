@@ -1,8 +1,133 @@
-// Etapa 1 do deploy: `azion deploy` publica a SPA com o preset react padrão
+// Etapa 1 do deploy: `azion deploy` publica a SPA com o preset react
 // (dist/ no Storage, regras de assets estáticos e fallback para index.html).
+// A config fica explícita porque a CLI substitui os placeholders (azion-dns-onboarding etc.) no texto deste arquivo.
 // A Function do proxy em /api/* é a etapa 2: `npm run deploy:proxy` (ver scripts/deploy-proxy.mjs).
 export default {
   build: {
-    preset: 'react',
+    preset: 'react'
   },
-};
+  storage: [
+    {
+      name: 'dns-onboarding',
+      prefix: '20261022005607',
+      dir: './.edge/assets',
+      workloadsAccess: 'read_only'
+    }
+  ],
+  connectors: [
+    {
+      name: 'azion-dns-onboarding',
+      active: true,
+      type: 'storage',
+      attributes: {
+        bucket: 'dns-onboarding',
+        prefix: '20261022005607'
+      }
+    }
+  ],
+  applications: [
+    {
+      name: 'azion-dns-onboarding',
+      cache: [
+        {
+          name: 'azion-dns-onboarding',
+          browser: {
+            maxAgeSeconds: 7200
+          },
+          edge: {
+            maxAgeSeconds: 7200
+          }
+        }
+      ],
+      rules: {
+        request: [
+          {
+            name: 'Deliver Static Assets and Set Cache Policy',
+            description:
+              'Deliver static assets directly from storage and set cache policy',
+            active: true,
+            criteria: [
+              [
+                {
+                  variable: '${uri}',
+                  conditional: 'if',
+                  operator: 'matches',
+                  argument:
+                    '\\.(jpg|jpeg|png|gif|bmp|webp|svg|ico|ttf|otf|woff|woff2|eot|pdf|doc|docx|xls|xlsx|ppt|pptx|mp4|webm|mp3|wav|ogg|css|js|json|xml|html|txt|csv|zip|rar|7z|tar|gz|webmanifest|map|md|yaml|yml)$'
+                }
+              ]
+            ],
+            behaviors: [
+              {
+                type: 'set_connector',
+                attributes: {
+                  value: 'azion-dns-onboarding'
+                }
+              },
+              {
+                type: 'set_cache_policy',
+                attributes: {
+                  value: 'azion-dns-onboarding'
+                }
+              },
+              {
+                type: 'deliver'
+              }
+            ]
+          },
+          {
+            name: 'Redirect to index.html',
+            description:
+              'Handle all routes by rewriting to index.html for client-side routing',
+            active: true,
+            criteria: [
+              [
+                {
+                  variable: '${uri}',
+                  conditional: 'if',
+                  operator: 'matches',
+                  argument: '^\\/'
+                }
+              ]
+            ],
+            behaviors: [
+              {
+                type: 'set_connector',
+                attributes: {
+                  value: 'azion-dns-onboarding'
+                }
+              },
+              {
+                type: 'rewrite_request',
+                attributes: {
+                  value: '/index.html'
+                }
+              }
+            ]
+          }
+        ],
+        response: []
+      }
+    }
+  ],
+  workloads: [
+    {
+      name: 'azion-dns-onboarding',
+      active: true,
+      infrastructure: 1,
+      deployments: [
+        {
+          name: 'azion-dns-onboarding',
+          current: true,
+          active: true,
+          strategy: {
+            type: 'default',
+            attributes: {
+              application: 'azion-dns-onboarding'
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
