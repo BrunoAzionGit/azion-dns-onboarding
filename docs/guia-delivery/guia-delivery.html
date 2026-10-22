@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNS Onboarding Wizard: guia para times de Delivery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/azion-ebook.css" />
+  <link rel="stylesheet" href="assets/guide.css" />
+</head>
+<body>
+
+  <!-- 1. Capa -->
+  <section class="page cover">
+    <div class="content">
+      <svg class="logo-mark" width="120" height="24" viewBox="0 0 120 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Azion">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M24.3824 0L0.654522 19.9761L0 23.4146H3.41853L21.7987 7.94855L18.8361 23.4146H23.3197L27.8049 0H24.3824Z" fill="#F3652B"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M32.2895 0L31.4421 4.42401H46.9285L28.4684 19.9674L27.8049 23.4146H51.1252L51.9726 18.9906H36.4863L54.9504 3.44385L55.6098 0H32.2895Z" fill="#F3652B"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M60.0005 0L55.6098 23.4146H59.9996L64.3903 0H60.0005Z" fill="#F3652B"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M68.8747 0L64.3903 23.4146H87.7106L92.1952 0H68.8747ZM72.5175 4.42377H86.8518L84.0619 18.9905H69.7276L72.5175 4.42377Z" fill="#F3652B"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M115.516 0L113.526 10.3871L117.148 14.8895L120 0H115.516ZM96.6796 0L92.1952 23.4146H96.6813L99.7549 7.36298L112.711 23.4146H115.515L116.069 20.5482L99.4839 0H96.6796Z" fill="#F3652B"/>
+      </svg>
+
+      <div class="overline overline--cover">Guia de uso · Delivery</div>
+      <h1>DNS Onboarding Wizard</h1>
+      <p class="lead" style="margin-top:22px;max-width:600px;">Da zona DNS do cliente a Connectors, Applications, Workloads e registros DNS na Azion, com dry run antes de qualquer escrita.</p>
+    </div>
+
+    <div class="cover-art" style="bottom:160px;height:380px;">
+      <div class="code-lines">
+        <div class="code-line"></div><div class="code-line"></div><div class="code-line"></div>
+        <div class="code-line"></div><div class="code-line"></div><div class="code-line"></div>
+        <div class="code-line"></div><div class="code-line"></div><div class="code-line"></div>
+      </div>
+
+      <div class="migration-visual">
+        <div class="brand-card" style="flex-direction:column;">
+          <div class="zone-file" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="zone-label">arquivo de zona</div>
+        </div>
+
+        <div class="arrows">
+          <svg class="arrow" viewBox="0 0 112 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 22H92" stroke="#F1F1F3" stroke-width="8" stroke-linecap="round"/><path d="M76 6L96 22L76 38" stroke="#F1F1F3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="brand-card">
+          <svg class="azion-symbol" width="123" height="123" viewBox="0 0 123 123" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Azion">
+            <rect width="114.424" height="114.424" transform="translate(4.47394 4.46985)" fill="#151515"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M96.2971 24.2645L23.3948 85.6399L21.3839 96.2045H31.8871L88.3589 48.6859L79.2567 96.2045H93.0322L106.813 24.2645H96.2971Z" fill="#FE601F"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-footer">Azion.com | Guia de Delivery | Rev. 1.0 · Outubro 2026 · Uso interno</div>
+  </section>
+
+  <!-- 2. Índice -->
+  <section class="page">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>O que a ferramenta cobre</h2>
+      <p class="small">O wizard lê o arquivo de zona DNS do cliente, deduplica as origens e provisiona a infraestrutura na Azion pela API v4. Toda execução começa com um dry run, e uma nova execução reaproveita o que já existe em vez de duplicar.</p>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="card-kicker">Entrada</span>
+          <span class="card-title">4 formatos de zona</span>
+          <ul>
+            <li>BIND (.zone / .txt)</li>
+            <li>Export da Cloudflare, com proxied</li>
+            <li>Akamai Zone File</li>
+            <li>CSV do AWS Route 53</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="card-kicker">Saída na Azion</span>
+          <span class="card-title">Recursos encadeados</span>
+          <ul>
+            <li>Connectors, 1 por origem</li>
+            <li>Applications, Cache e Rules Engine</li>
+            <li>Workloads com TLS e Firewall</li>
+            <li>Registros na DNS Zone</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="card-kicker">Proteções</span>
+          <span class="card-title">Seguro para o cliente</span>
+          <ul>
+            <li>Dry run obrigatório</li>
+            <li>Reuso do que já existe</li>
+            <li>DNS existente nunca sobrescrito</li>
+            <li>Token só em memória</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="h3-sm">Índice</h3>
+      <nav class="toc" aria-label="Índice">
+        <a class="toc-item" href="#p3"><span class="toc-num">01</span><span class="toc-title">Antes de começar<small>Pré-requisitos, acesso e cuidados com o token</small></span><span class="toc-page">3</span></a>
+        <a class="toc-item" href="#p4"><span class="toc-num">02</span><span class="toc-title">Ingestão e DNS Zone<small>Telas 1 e 2: arquivo, zona de destino e seleção de registros</small></span><span class="toc-page">4</span></a>
+        <a class="toc-item" href="#p5"><span class="toc-num">03</span><span class="toc-title">Connectors, Cache e Hardening<small>Tela 3: origens, cache, headers de segurança</small></span><span class="toc-page">5</span></a>
+        <a class="toc-item" href="#p6"><span class="toc-num">04</span><span class="toc-title">Workloads e execução<small>Telas 4 e 5: TLS, Firewall, dry run e console</small></span><span class="toc-page">6</span></a>
+        <a class="toc-item" href="#p7"><span class="toc-num">05</span><span class="toc-title">O que é criado na Azion<small>Mapa de recursos, nomes e reescrita do DNS</small></span><span class="toc-page">7</span></a>
+        <a class="toc-item" href="#p8"><span class="toc-num">06</span><span class="toc-title">Fluxo recomendado para Delivery<small>Do export do cliente ao cutover</small></span><span class="toc-page">8</span></a>
+        <a class="toc-item" href="#p9"><span class="toc-num">07</span><span class="toc-title">Problemas comuns<small>Mensagens de erro e o que fazer</small></span><span class="toc-page">9</span></a>
+        <a class="toc-item" href="#p10"><span class="toc-num">08</span><span class="toc-title">Limites conhecidos e suporte<small>O que a ferramenta não faz e onde pedir ajuda</small></span><span class="toc-page">10</span></a>
+      </nav>
+    </div>
+    <div class="footer"><span>Azion.com | Guia de Delivery · DNS Onboarding Wizard</span><span class="page-num">2</span></div>
+  </section>
+
+  <!-- 3. Antes de começar -->
+  <section class="page" id="p3">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Antes de começar</h2>
+      <p class="small">O wizard roda no navegador e fala com a API da Azion por um proxy publicado na mesma Application. Não há instalação: basta o endereço da ferramenta e um personal token da conta do cliente.</p>
+
+      <h3 class="h3-sm">Checklist de pré-requisitos</h3>
+      <ul class="checklist">
+        <li><strong>Endereço da ferramenta:</strong> <span class="mono">6cu00ooarbu.map.azionedge.net</span></li>
+        <li><strong>Personal token</strong> da conta Azion do cliente, criado em Console › Personal Tokens</li>
+        <li><strong>Export da zona DNS</strong> do provedor atual, em um dos 4 formatos suportados</li>
+        <li><strong>Certificados TLS</strong> já importados na conta, se o cliente não usar o certificado padrão da Azion</li>
+        <li><strong>Firewall</strong> já criado na conta, se o Workload precisar de um</li>
+        <li><strong>Aprovação do cliente</strong> para criar recursos na conta dele, registrada antes da execução</li>
+      </ul>
+
+      <h3 class="h3-sm">Como exportar a zona</h3>
+      <table class="compact-table">
+        <thead><tr><th style="width:24%;">Provedor</th><th style="width:46%;">Onde exportar</th><th style="width:30%;">Formato no wizard</th></tr></thead>
+        <tbody>
+          <tr><td>Cloudflare</td><td>DNS › Records › Import and Export › Export</td><td>Cloudflare DNS Export</td></tr>
+          <tr><td>AWS Route 53</td><td>Hosted zone › exportar os registros em CSV</td><td>AWS Route 53 (CSV Export)</td></tr>
+          <tr><td>Akamai</td><td>Edge DNS › zona › download do master file</td><td>Akamai Zone File</td></tr>
+          <tr><td>BIND / outros</td><td>Arquivo de zona padrão RFC 1035</td><td>BIND Standard Format</td></tr>
+        </tbody>
+      </table>
+
+      <div class="warn-card"><p><strong>Token do cliente:</strong> o wizard mantém o token só na memória da aba. Ele nunca vai para disco, localStorage, URL ou log. Mesmo assim, use um token dedicado ao onboarding e revogue-o ao final do projeto.</p></div>
+    </div>
+    <div class="footer"><span>Pré-requisitos e acesso</span><span class="page-num">3</span></div>
+  </section>
+
+  <!-- 4. Ingestão e DNS Zone -->
+  <section class="page" id="p4">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Ingestão e DNS Zone</h2>
+
+      <h3 class="h3-sm" style="margin-top:0;">Tela 1 · Configuração inicial</h3>
+      <ul class="checklist">
+        <li>Cole o token e clique em <strong>Validar</strong>. A mensagem "Token válido" confirma o acesso de leitura.</li>
+        <li>Escolha o formato do arquivo. Um arquivo <span class="mono">.csv</span> seleciona Route 53 sozinho.</li>
+        <li>Se o arquivo não tiver <span class="mono">$ORIGIN</span>, preencha o domínio da zona.</li>
+        <li>Clique em <strong>Processar arquivo</strong>. Linhas que o parser não reconhece viram avisos e não interrompem o processo.</li>
+      </ul>
+
+      <h3 class="h3-sm">Tela 2 · Zona de destino e registros</h3>
+      <ul class="checklist">
+        <li>O wizard lista as DNS Zones da conta. Se já existir uma com o mesmo domínio, ela vem selecionada.</li>
+        <li>Use <strong>+ Criar nova zona</strong> só quando a zona não existir na conta.</li>
+        <li>Desmarque o lixo do arquivo, como registros de teste, hosts antigos ou validações expiradas.</li>
+        <li>SOA e NS da apex aparecem como <em>Ignorado</em>: a Azion gerencia esses registros.</li>
+      </ul>
+
+      <div class="card" style="margin-top:6px;">
+        <span class="card-kicker">O parser entende</span>
+        <p><span class="mono">$ORIGIN</span>, <span class="mono">$TTL</span>, nomes relativos e <span class="mono">@</span>, registros multilinha, TXT com vários trechos, alias do Route 53 e o campo proxied da Cloudflare. No export da Cloudflare, TTL 1 (automático) vira 300 s.</p>
+      </div>
+
+      <div class="accent-card"><p><strong>Dica de Delivery:</strong> revise a Tela 2 com o cliente. Ela é a lista de tudo o que vai existir na zona da Azion, e é mais barato tirar um registro aqui do que depois do cutover.</p></div>
+    </div>
+    <div class="footer"><span>Telas 1 e 2</span><span class="page-num">4</span></div>
+  </section>
+
+  <!-- 5. Connectors, Cache e Hardening -->
+  <section class="page" id="p5">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Connectors, Cache e Hardening</h2>
+      <p class="small">A Tela 3 decide quais registros A e CNAME viram origem na Azion. Os registros com o mesmo target viram um único Connector. Registros desmarcados continuam na zona, só como DNS.</p>
+
+      <h3 class="h3-sm" style="margin-top:6px;">Registros que viram Connector</h3>
+      <ul class="checklist">
+        <li>Use os botões <span class="mono">A n/total</span> e <span class="mono">CNAME n/total</span> para marcar ou desmarcar um tipo inteiro.</li>
+        <li>Fique atento aos avisos: <em>aponta para a própria zona</em> e <em>já é um domínio da Azion</em> quase nunca devem virar Connector.</li>
+        <li>Validação de certificado, DKIM e verificação de SaaS ficam só como DNS.</li>
+      </ul>
+
+      <h3 class="h3-sm">Padrões aplicados a cada Application</h3>
+      <table class="compact-table">
+        <thead><tr><th style="width:26%;">Item</th><th style="width:44%;">Padrão</th><th style="width:30%;">Onde ajustar</th></tr></thead>
+        <tbody>
+          <tr><td>Cache de estáticos</td><td>30 dias, pela regex de extensões</td><td>TTL e regex na Tela 3</td></tr>
+          <tr><td>Cache de imagens</td><td>7 dias (png, jpg, webp, avif, gif, svg)</td><td>TTL na Tela 3</td></tr>
+          <tr><td>HTML e demais</td><td>Respeita os headers da origem</td><td>TTL na Tela 3</td></tr>
+          <tr><td>Bypass de cache</td><td><code>/api/*</code> e <code>/admin/*</code></td><td>Lista de rotas</td></tr>
+          <tr><td>Forward Cookies</td><td>Lista explícita (<code>session_id</code>, <code>cart_id</code>)</td><td>Nenhum, Lista ou Todos</td></tr>
+          <tr><td>Compressão</td><td>Gzip na resposta; redirect HTTP → HTTPS</td><td>Interruptores</td></tr>
+          <tr><td>Secure Headers</td><td>HSTS, nosniff, X-Frame-Options, CSP, Referrer e Permissions-Policy</td><td>Valor por header</td></tr>
+          <tr><td>Filter Headers</td><td>Remove <code>Server</code>, <code>X-Powered-By</code> e <code>X-Forwarded-For</code></td><td>Checkbox por header</td></tr>
+        </tbody>
+      </table>
+
+      <div class="warn-card"><p><strong>Cookies:</strong> com o modo <em>Todos</em>, cada usuário gera uma entrada de cache e a taxa de acerto cai. Confirme com o cliente quais cookies realmente variam o conteúdo.</p></div>
+    </div>
+    <div class="footer"><span>Tela 3</span><span class="page-num">5</span></div>
+  </section>
+
+  <!-- 6. Workloads e execução -->
+  <section class="page" id="p6">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Workloads e execução</h2>
+
+      <h3 class="h3-sm" style="margin-top:0;">Tela 4 · Workloads, TLS e Firewall</h3>
+      <ul class="checklist">
+        <li>Há um Workload por Connector, com todos os hostnames daquele target.</li>
+        <li>Escolha o certificado e o Firewall de cada Workload, ou use <strong>Aplicar a todos</strong>.</li>
+        <li>Se aparecer "Não cobre example.com", o certificado (um wildcard, por exemplo) não cobre a apex. Troque o certificado antes de seguir.</li>
+      </ul>
+
+      <h3 class="h3-sm">Tela 5 · Dry run e execução</h3>
+      <ul class="checklist">
+        <li>Rode o <strong>Dry run</strong>. Ele só faz leituras e mostra o payload de cada chamada.</li>
+        <li>O modo <strong>Executar na conta</strong> só é liberado depois de um dry run sem erros do mesmo plano, com a confirmação marcada.</li>
+        <li>Use <strong>Exportar plano (JSON)</strong> para anexar o plano ao ticket do cliente.</li>
+      </ul>
+
+      <h3 class="h3-sm">Como ler o console</h3>
+      <table class="compact-table">
+        <thead><tr><th style="width:18%;">Etiqueta</th><th style="width:82%;">Significado</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag tag-info">INFO</span></td><td>Início da execução e modo (dry run ou execução real)</td></tr>
+          <tr><td><span class="tag tag-dry">DRY</span></td><td>Seria criado. Abra "payload" para ver o JSON enviado à API</td></tr>
+          <tr><td><span class="tag tag-reuse">REUSO</span></td><td>Já existe com o mesmo nome e foi reaproveitado, sem duplicar</td></tr>
+          <tr><td><span class="tag tag-ok">OK</span></td><td>Criado na conta, com o ID retornado</td></tr>
+          <tr><td><span class="tag tag-warn">WARN</span></td><td>Atenção: registro existente com outro valor (não alterado) ou falha ao verificar</td></tr>
+          <tr><td><span class="tag tag-skip">SKIP</span></td><td>Pulado porque um passo do qual depende falhou</td></tr>
+          <tr><td><span class="tag tag-err">ERRO</span></td><td>A API recusou. A mensagem vem da própria API</td></tr>
+          <tr><td><span class="tag tag-done">FIM</span></td><td>Resumo: criados, reutilizados e com erro</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="footer"><span>Telas 4 e 5</span><span class="page-num">6</span></div>
+  </section>
+
+  <!-- 7. O que é criado -->
+  <section class="page" id="p7">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>O que é criado na Azion</h2>
+      <p class="small">Os recursos são criados nesta ordem, cada um usando o ID do anterior. Os nomes derivam do target da origem, e é por eles que uma nova execução encontra o que já existe.</p>
+
+      <table class="wide-table">
+        <thead><tr><th style="width:22%;">Recurso</th><th style="width:30%;">Nome</th><th style="width:48%;">Conteúdo</th></tr></thead>
+        <tbody>
+          <tr><td>Connector</td><td><code>origin-192-0-2-10</code> ou o FQDN sanitizado</td><td>Endereço da origem, HTTPS 443, host header <code>${host}</code></td></tr>
+          <tr><td>Application</td><td><code>app-&lt;origem&gt;</code></td><td>Módulo de cache; Application Accelerator quando há cookies na cache key</td></tr>
+          <tr><td>Cache Settings</td><td><code>estaticos</code>, <code>imagens</code>, <code>padrao</code></td><td>TTLs da Tela 3 e cookies da cache key</td></tr>
+          <tr><td>Regras de request</td><td>5 regras</td><td>Redirect HTTPS, origem padrão, cache de estáticos, cache de imagens e bypass</td></tr>
+          <tr><td>Regras de response</td><td>3 regras</td><td>Gzip, secure headers e filtro de headers da origem</td></tr>
+          <tr><td>Workload</td><td><code>wl-&lt;origem&gt;</code></td><td>Hostnames, certificado TLS (mínimo TLS 1.2), portas 80/443</td></tr>
+          <tr><td>Deployment</td><td><code>deploy-&lt;origem&gt;</code></td><td>Liga o Workload à Application e ao Firewall escolhido</td></tr>
+          <tr><td>Registros DNS</td><td>Nome relativo à zona</td><td>Registros com mesmo nome e tipo viram 1 registro com vários valores</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="h3-sm">Como o DNS é reescrito</h3>
+      <table class="compact-table">
+        <thead><tr><th style="width:34%;">Registro no arquivo</th><th style="width:66%;">Na DNS Zone da Azion</th></tr></thead>
+        <tbody>
+          <tr><td>Hostname que virou Connector</td><td><code>CNAME</code> para o domínio do Workload (<span class="mono">*.map.azionedge.net</span>)</td></tr>
+          <tr><td>Apex que virou Connector</td><td><code>ANAME</code> para o domínio do Workload; o AAAA da apex é removido</td></tr>
+          <tr><td>Demais registros (MX, TXT, CNAME de SaaS)</td><td>Copiados como estão</td></tr>
+          <tr><td>SOA e NS da apex</td><td>Ignorados: gerenciados pela Azion</td></tr>
+          <tr><td>Registro que já existe na zona com outro valor</td><td>Não é alterado; o console mostra WARN para ajuste manual</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="footer"><span>Mapa de recursos</span><span class="page-num">7</span></div>
+  </section>
+
+  <!-- 8. Fluxo recomendado -->
+  <section class="page" id="p8">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <div class="flow-panel tight">
+        <div class="flow-header">Fluxo recomendado para Delivery</div>
+        <div class="flow-body">
+          <div class="flow-accent"></div>
+          <div class="steps">
+            <div class="step"><div class="step-num">1</div><div class="step-copy"><span class="step-title">Kickoff e acesso</span><span class="step-text">Combine o escopo com o cliente, peça um personal token dedicado e confirme quais certificados e Firewalls já existem na conta.</span></div></div>
+            <div class="step"><div class="step-num">2</div><div class="step-copy"><span class="step-title">Export e limpeza da zona</span><span class="step-text">Exporte a zona do provedor atual e, nas Telas 2 e 3, remova o lixo e marque só as origens reais de A e CNAME.</span></div></div>
+            <div class="step"><div class="step-num">3</div><div class="step-copy"><span class="step-title">Dry run e revisão</span><span class="step-text">Rode o dry run, exporte o plano em JSON e revise com o cliente os Connectors, os hostnames, o cache e os headers.</span></div></div>
+            <div class="step"><div class="step-num">4</div><div class="step-copy"><span class="step-title">Execução</span><span class="step-text">Execute na conta. Se algo falhar, corrija e rode de novo: o que já foi criado é reaproveitado, e só o que falta é criado.</span></div></div>
+            <div class="step"><div class="step-num">5</div><div class="step-copy"><span class="step-title">Validação antes do cutover</span><span class="step-text">Teste cada hostname pelo domínio do Workload (<span class="mono">*.map.azionedge.net</span>). A propagação inicial leva alguns minutos, e até lá aparece "There's nothing here yet".</span></div></div>
+            <div class="step"><div class="step-num">6</div><div class="step-copy"><span class="step-title">Cutover de DNS</span><span class="step-text">Com o cliente de acordo, delegue os nameservers da zona para a Azion. Mantenha o export original como plano de rollback.</span></div></div>
+            <div class="step"><div class="step-num">7</div><div class="step-copy"><span class="step-title">Encerramento</span><span class="step-text">Acompanhe as métricas do primeiro dia, revogue o token de onboarding e registre no ticket o plano exportado e os IDs criados.</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="accent-card"><p><strong>Regra de ouro:</strong> nenhum cutover sem dry run revisado com o cliente e sem validação pelo domínio do Workload.</p></div>
+    </div>
+    <div class="footer"><span>Fluxo de trabalho recomendado</span><span class="page-num">8</span></div>
+  </section>
+
+  <!-- 9. Problemas comuns -->
+  <section class="page" id="p9">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Problemas comuns</h2>
+      <p class="small">Mensagens de erro vêm da API da Azion e aparecem no console da Tela 5. Estas são as mais frequentes e o que fazer em cada caso.</p>
+
+      <table class="wide-table">
+        <thead><tr><th style="width:33%;">Sintoma</th><th style="width:30%;">Causa provável</th><th style="width:37%;">O que fazer</th></tr></thead>
+        <tbody>
+          <tr><td>"Token inválido ou sem permissão" na Tela 1</td><td>Token expirado, revogado ou de outra conta</td><td>Gere um novo personal token na conta do cliente e valide de novo</td></tr>
+          <tr><td>Zona: "This field must be unique"</td><td>A zona já existe na conta</td><td>Na Tela 2, selecione a zona existente em vez de "Criar nova zona"</td></tr>
+          <tr><td>WARN: "já existe com outro valor; não alterado"</td><td>O registro já está na zona da Azion com outro conteúdo</td><td>Ajuste o registro manualmente no Console, se o novo valor estiver correto</td></tr>
+          <tr><td>"Não cobre &lt;domínio&gt;" na Tela 4</td><td>Certificado wildcard ou sem o hostname</td><td>Escolha um certificado que cubra todos os hostnames, inclusive a apex</td></tr>
+          <tr><td>SKIP: "pulado (dependência falhou)"</td><td>Um passo anterior deu ERRO</td><td>Corrija o primeiro ERRO do log e execute de novo</td></tr>
+          <tr><td>"Não foi possível montar esta etapa"</td><td>Erro inesperado na tela</td><td>Volte uma etapa, avance de novo e, se persistir, envie a mensagem ao time da ferramenta</td></tr>
+          <tr><td>Domínio do Workload mostra "There's nothing here yet"</td><td>Propagação inicial em andamento</td><td>Aguarde alguns minutos e teste de novo</td></tr>
+          <tr><td>Connector criado para <span class="mono">*.azionedge.net</span></td><td>Registro que já apontava para a Azion</td><td>Na Tela 3, desmarque esse registro; remova o Connector extra no Console</td></tr>
+        </tbody>
+      </table>
+
+      <div class="accent-card"><p><strong>Antes de abrir chamado:</strong> anexe o plano exportado em JSON e copie o trecho do console a partir do primeiro ERRO.</p></div>
+    </div>
+    <div class="footer"><span>Diagnóstico</span><span class="page-num">9</span></div>
+  </section>
+
+  <!-- 10. Limites e suporte -->
+  <section class="page" id="p10">
+    <div class="content">
+      <div class="overline running-head">Azion | DNS Onboarding Wizard</div>
+      <h2>Limites conhecidos e suporte</h2>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="card-kicker">A ferramenta não faz</span>
+          <ul>
+            <li>Apagar ou desfazer recursos (use o Console)</li>
+            <li>Importar ou emitir certificados TLS</li>
+            <li>Criar Firewalls ou regras de WAF</li>
+            <li>Alterar registros DNS que já existem na zona</li>
+            <li>Delegar os nameservers no registrador</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="card-kicker">Fique atento</span>
+          <ul>
+            <li>Brotli não é configurável pela API v4; só Gzip</li>
+            <li>Formatos fora dos 4 suportados viram avisos</li>
+            <li>Hostnames fora da zona exigem DNS manual</li>
+            <li>CNAMEs da apex não existem: a ferramenta usa ANAME</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cta">
+        <h3>Comece pequeno, valide rápido, amplie com segurança.</h3>
+        <p>Comece por uma zona de menor risco do cliente, revise o dry run junto com ele e só então avance para as zonas de produção.</p>
+      </div>
+
+      <h3 class="h3-sm">Links</h3>
+      <div class="link-list">
+        <a class="link-item" href="https://6cu00ooarbu.map.azionedge.net" target="_blank" rel="noopener noreferrer"><span>Abrir a ferramenta</span>DNS Onboarding Wizard</a>
+        <a class="link-item" href="https://github.com/BrunoAzionGit/azion-dns-onboarding" target="_blank" rel="noopener noreferrer"><span>Repositório</span>Código e README</a>
+        <a class="link-item" href="https://www.azion.com/pt-br/documentacao/" target="_blank" rel="noopener noreferrer"><span>Documentação Azion</span>Workloads, Connectors e DNS</a>
+        <a class="link-item" href="https://console.azion.com/personal-tokens" target="_blank" rel="noopener noreferrer"><span>Personal Tokens</span>Criar e revogar tokens</a>
+      </div>
+    </div>
+    <div class="footer"><span>Azion.com | Guia de Delivery | Rev. 1.0 · Uso interno</span><span class="page-num">10</span></div>
+  </section>
+</body>
+</html>

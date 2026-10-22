@@ -1,0 +1,223 @@
+/* Extensões do layout de ebook da Azion para o guia de delivery (mesmos tokens de azion-ebook.css). */
+
+.h3-sm {
+  margin: 30px 0 14px;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.lead {
+  font-size: 16px;
+  margin-bottom: 18px;
+}
+
+.small {
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+
+/* Capa: arquivo de zona → Azion */
+.zone-file {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 132px;
+}
+
+.zone-file span {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: #3A3540;
+}
+
+.zone-file span:nth-child(2n) { width: 72%; }
+.zone-file span:nth-child(3n) { width: 54%; background: #FF5C21; }
+
+.zone-label {
+  margin-top: 14px;
+  color: #B9B9BD;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Índice */
+.toc {
+  display: grid;
+  gap: 0;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.toc-item {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.toc-num {
+  color: var(--orange);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toc-title {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.toc-title small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.toc-page {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Grade de cartões */
+.grid-2,
+.grid-3 {
+  display: grid;
+  gap: 12px;
+}
+
+.grid-2 { grid-template-columns: 1fr 1fr; }
+.grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+.card {
+  padding: 16px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #121214;
+}
+
+.card-kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--orange);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.card-title {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.card p,
+.card li {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.card ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.card li + li { margin-top: 4px; }
+
+/* Listas de verificação */
+.checklist {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.checklist li {
+  position: relative;
+  padding-left: 22px;
+  color: #DDDDDF;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.checklist li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--orange);
+}
+
+/* Etiquetas do console */
+.tag {
+  display: inline-block;
+  min-width: 52px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Proto Mono', sans-serif;
+  font-size: 10px;
+  letter-spacing: -0.02em;
+  text-align: center;
+  background: #1D1D21;
+}
+
+.tag-info { color: #60A5FA; }
+.tag-dry { color: #C4B5FD; }
+.tag-reuse { color: #7DD3FC; }
+.tag-ok { color: #4ADE80; }
+.tag-warn { color: #FBBF24; }
+.tag-skip { color: #A1A1AA; }
+.tag-err { color: #F87171; }
+.tag-done { color: #FF8E4D; }
+
+/* Proto Mono só tem maiúsculas: valores técnicos (rotas, cookies, domínios) usam JetBrains Mono. */
+code,
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9em;
+  letter-spacing: 0;
+  color: #FFB08F;
+}
+
+td code { color: #FFB08F; }
+
+.warn-card {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.07);
+}
+
+.warn-card p {
+  margin: 0;
+  color: #F5E2B0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.flow-panel.tight { margin-top: 0; }
+
+.flow-panel.tight .step-copy {
+  min-height: 0;
+  padding: 9px 16px;
+}
+
+.flow-panel.tight .steps { gap: 8px; }
