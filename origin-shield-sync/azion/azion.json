@@ -3,12 +3,23 @@
   "bucket": "",
   "preset": "typescript",
   "env": "production",
-  "prefix": "",
+  "prefix": "20261026175014",
   "rotate-prefix": true,
-  "function": [],
+  "not-first-run": true,
+  "function": [
+    {
+      "id": 84627,
+      "name": "origin-shield-sync",
+      "file": "",
+      "args": "azion/args.json",
+      "instance-id": 57775,
+      "instance-name": "",
+      "cache-id": 0
+    }
+  ],
   "application": {
-    "id": 0,
-    "name": "__DEFAULT__"
+    "id": 1793040635,
+    "name": "origin-shield-sync"
   },
   "domain": {
     "id": 0,
@@ -22,15 +33,26 @@
   "origin": null,
   "rules-engine": {
     "created": false,
-    "rules": null
+    "rules": [
+      {
+        "id": 1184343,
+        "name": "Run origin-shield-sync",
+        "phase": "request"
+      }
+    ]
   },
   "cache-settings": null,
   "workloads": {
-    "id": 0,
-    "name": "",
-    "domains": null,
-    "url": "",
-    "deployment_id": null
+    "id": 1793049499,
+    "name": "origin-shield-sync",
+    "domains": [],
+    "url": "https://ycxubk5m1lm.map.azionedge.net",
+    "deployment_id": [
+      {
+        "id": 346639,
+        "name": "origin-shield-sync"
+      }
+    ]
   },
   "connectors": null
 }

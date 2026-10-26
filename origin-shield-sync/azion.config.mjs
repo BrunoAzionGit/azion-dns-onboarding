@@ -5,7 +5,7 @@ export default {
   build: {
     preset: 'typescript',
     entry: 'index.ts',
-    bundler: 'esbuild',
+    bundler: 'esbuild'
   },
   functions: [
     {
@@ -13,25 +13,39 @@ export default {
       path: './functions/index.js', // relativo a .edge/
       runtime: 'azion_js',
       executionEnvironment: 'application',
-      active: true,
-    },
+      active: true
+    }
   ],
   applications: [
     {
       name: 'origin-shield-sync',
       active: true,
       functionsEnabled: true,
-      edgeCacheEnabled: false,
       rules: {
         request: [
           {
             name: 'Run origin-shield-sync',
-            description: 'Executa a Function em todas as rotas (/health, /plan, /sync)',
+            description:
+              'Executa a Function em todas as rotas (/health, /plan, /sync)',
             active: true,
-            criteria: [[{ variable: '${uri}', conditional: 'if', operator: 'matches', argument: '^/' }]],
-            behaviors: [{ type: 'run_function', attributes: { value: 'origin-shield-sync' } }],
-          },
-        ],
+            criteria: [
+              [
+                {
+                  variable: '${uri}',
+                  conditional: 'if',
+                  operator: 'matches',
+                  argument: '^/'
+                }
+              ]
+            ],
+            behaviors: [
+              {
+                type: 'run_function',
+                attributes: { value: 'origin-shield-sync' }
+              }
+            ]
+          }
+        ]
       },
       // Os args usam as mesmas chaves do .env e têm precedência sobre as Environment Variables.
       // Ponha aqui só o que não é segredo: este arquivo vai para o git. Segredos ficam como variáveis secret.
@@ -45,10 +59,10 @@ export default {
             // AWS_PORTS: [443],
             // AZURE_RESOURCE_GROUP: 'rg-web',
             // AZURE_NSG_NAME: 'nsg-web',
-          },
-        },
-      ],
-    },
+          }
+        }
+      ]
+    }
   ],
   workloads: [
     {
@@ -60,9 +74,12 @@ export default {
           name: 'origin-shield-sync',
           current: true,
           active: true,
-          strategy: { type: 'default', attributes: { application: 'origin-shield-sync' } },
-        },
-      ],
-    },
-  ],
-};
+          strategy: {
+            type: 'default',
+            attributes: { application: 'origin-shield-sync' }
+          }
+        }
+      ]
+    }
+  ]
+}
