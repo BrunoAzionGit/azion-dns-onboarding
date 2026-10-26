@@ -230,14 +230,13 @@ curl -s -X POST -H "Authorization: Bearer $SYNC_TOKEN" http://localhost:8788/syn
    npx azion login
    ```
 
-2. **Cadastrar as variáveis** como Environment Variables da conta. Tokens, segredos e chaves vão como `secret`:
+2. **Cadastrar as variáveis** como Environment Variables da conta. O `azion deploy` **não** cria variáveis a partir do `.env`. O mínimo é o `SYNC_TOKEN`; as credenciais das nuvens podem vir do formulário do painel. Tokens, segredos e chaves vão como `secret`. Pela CLI, lendo o valor do `.env` sem exibi-lo:
 
    ```bash
-   npm run variables          # simulação: lista o que seria criado ou atualizado, sem mostrar valores
-   npm run variables:apply
+   node --env-file=.env -e 'process.stdout.write(JSON.stringify({key:"SYNC_TOKEN",value:process.env.SYNC_TOKEN,secret:true}))' | azion create variables --file -
    ```
 
-   O script usa `AZION_DEPLOY_TOKEN` (ou `AZION_TOKEN`) e a API v3 `/variables`. Também dá para cadastrar no Console, em **Environment Variables**.
+   Repita o comando para cada variável que deve ficar no servidor (necessário para execuções agendadas), ou use `npm run variables:apply`, que aplica a API v3 `/variables` a todas as chaves do `.env`. Também dá para cadastrar no Console, em **Environment Variables**. A Function passa a enxergar uma variável nova em cerca de 1 minuto.
 
 3. **Publicar:**
 
@@ -251,6 +250,16 @@ curl -s -X POST -H "Authorization: Bearer $SYNC_TOKEN" http://localhost:8788/syn
    - um Workload com o deployment.
 
    A CLI grava os IDs criados em `azion/`.
+
+   Deploy atual: **https://ycxubk5m1lm.map.azionedge.net** (Application `1793040635`, Function `84627`, Workload `1793049499`).
+
+   Para ver erros da Function em produção, consulte o console dela:
+
+   ```bash
+   azion logs cells --function-id 84627 --tail
+   ```
+
+   O runtime exige que o `fetch` exportado seja `async`. Sem isso, toda rota responde 500 com `fetch handler must be an async function`, e um teste cobre esse caso.
 
 4. **Testar no domínio do Workload:**
 
