@@ -85,6 +85,11 @@ describe('handler + sync (APIs simuladas)', () => {
 });
 
 describe('Function (entrada da Azion)', () => {
+  it('exporta fetch como async function (exigência do runtime da Azion)', async () => {
+    const { default: fn } = await import('../src/function.ts');
+    expect(fn.fetch.constructor.name).toBe('AsyncFunction');
+  });
+
   it('lê a config dos args da instância antes das variáveis de ambiente', async () => {
     const { default: fn } = await import('../src/function.ts');
     const env = { SYNC_TOKEN: 'do-env', AZION_TOKEN: 'x' };

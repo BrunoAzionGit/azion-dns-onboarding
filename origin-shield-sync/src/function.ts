@@ -9,7 +9,8 @@ import { argsGetter } from './config.ts';
 declare const Azion: { env: { get(key: string): string | undefined } } | undefined;
 
 export default {
-  fetch: (request: Request, env?: Record<string, string | undefined>, ctx?: { args?: Record<string, unknown> }) => {
+  // O runtime da Azion recusa handler que não seja `async` ("fetch handler must be an async function").
+  async fetch(request: Request, env?: Record<string, string | undefined>, ctx?: { args?: Record<string, unknown> }) {
     const fromArgs = argsGetter(ctx?.args);
     return handleRequest(request, {
       getEnv: (key) => fromArgs(key) ?? env?.[key] ?? (typeof Azion !== 'undefined' ? Azion?.env?.get?.(key) : undefined),

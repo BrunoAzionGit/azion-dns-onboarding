@@ -3,7 +3,7 @@
   "bucket": "",
   "preset": "typescript",
   "env": "production",
-  "prefix": "20261026175014",
+  "prefix": "20261026180756",
   "rotate-prefix": true,
   "not-first-run": true,
   "function": [
@@ -45,7 +45,9 @@
   "workloads": {
     "id": 1793049499,
     "name": "origin-shield-sync",
-    "domains": [],
+    "domains": [
+      "shieldsync.azion.app"
+    ],
     "url": "https://ycxubk5m1lm.map.azionedge.net",
     "deployment_id": [
       {
