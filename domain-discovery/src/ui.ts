@@ -315,6 +315,10 @@ function renderRelated() {
           + '<td style="white-space:nowrap"><a class="act linkbtn" href="#d=' + encodeURIComponent(c.domain) + '" target="_blank" title="Abre o discovery deste domínio em outra aba">Discovery</a>'
           + (c.depth < MAX_DEPTH && !c.expanded ? '<button class="act" type="button" data-expand="' + esc(c.domain) + '"' + (rel.busy ? ' disabled' : '') + '>Relacionados</button>' : '') + '</td></tr>').join('')
         + '</tbody></table></div>';
+    } else if (!rel.busy && rel.sources.some((x) => !x.ok && /crt\\.sh|certificados/.test(x.source))) {
+      const errs = rel.sources.filter((x) => !x.ok && /crt\\.sh|certificados/.test(x.source)).map((x) => x.error).join(', ');
+      h += '<div class="msg warnc">O crt.sh falhou nesta busca (' + esc(errs) + '). '
+        + (/429/.test(errs) ? 'Ele limitou as consultas deste IP: tente <b>Buscar de novo</b> em alguns minutos.' : 'Ele é instável: clique em <b>Buscar de novo</b> em alguns segundos.') + '</div>';
     } else if (!rel.busy) {
       h += '<p class="muted">Nenhum domínio relacionado encontrado. Informe a organização do certificado manualmente, se souber.</p>';
     }

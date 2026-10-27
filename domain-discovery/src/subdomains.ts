@@ -3,7 +3,7 @@
 //   2. Lista curta de rótulos comuns resolvidos por DoH (pega o que nunca teve certificado próprio).
 // Se o domínio tem DNS curinga (*.dominio resolve), os achados só da lista são descartados.
 import { dataOf, type Resolve } from './dns.ts';
-import { fetchWithTimeout, mapPool, type FetchLike } from './http.ts';
+import { fetchRetrying, fetchWithTimeout, mapPool, type FetchLike } from './http.ts';
 import { certHints, type CertHints, type CrtRow } from './related.ts';
 
 export interface SourceStatus { source: 'crt.sh' | 'certspotter' | 'wordlist'; ok: boolean; found: number; error?: string; ms: number }
@@ -72,7 +72,7 @@ export const classifyLabel = (host: string, domain: string) => {
 
 async function fromCrtSh(domain: string, fetchImpl: FetchLike, timeoutMs: number, onRows: (rows: CrtRow[]) => void): Promise<string[]> {
   const url = `https://crt.sh/?q=${encodeURIComponent(`%.${domain}`)}&output=json&exclude=expired&deduplicate=Y`;
-  const res = await fetchWithTimeout(fetchImpl, url, { headers: { Accept: 'application/json' } }, timeoutMs);
+  const res = await fetchRetrying(fetchImpl, url, { headers: { Accept: 'application/json' } }, timeoutMs);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows = (await res.json()) as CrtRow[];
   onRows(rows);

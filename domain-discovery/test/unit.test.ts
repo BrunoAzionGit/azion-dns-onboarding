@@ -103,3 +103,21 @@ describe('pontuação', () => {
     expect(scoreHost({ ...base, host: 'old.x.com', resolves: false, http: null })).toMatchObject({ category: 'dead', score: 0 });
   });
 });
+
+describe('fetchRetrying', () => {
+  it('tenta de novo em 502 e para no primeiro sucesso; não repete 4xx', async () => {
+    const { fetchRetrying } = await import('../src/http.ts');
+    let calls = 0;
+    const flaky = async () => new Response('x', { status: ++calls < 3 ? 502 : 200 });
+    expect((await fetchRetrying(flaky, 'https://crt.sh/', {}, 1000, 2, 1)).status).toBe(200);
+    expect(calls).toBe(3);
+    calls = 0;
+    const down = async () => (calls++, new Response('x', { status: 502 }));
+    expect((await fetchRetrying(down, 'https://crt.sh/', {}, 1000, 2, 1)).status).toBe(502);
+    expect(calls).toBe(3);
+    calls = 0;
+    const notFound = async () => (calls++, new Response('x', { status: 404 }));
+    expect((await fetchRetrying(notFound, 'https://crt.sh/', {}, 1000, 2, 1)).status).toBe(404);
+    expect(calls).toBe(1);
+  });
+});

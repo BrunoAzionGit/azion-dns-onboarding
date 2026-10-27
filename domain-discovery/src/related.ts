@@ -6,7 +6,7 @@
 //   3. SecurityTrails "associated domains", se SECURITYTRAILS_API_KEY estiver definida (média).
 //   4. RDAP: titular e CNPJ do .br confirmam (mesmo CNPJ raiz → alta) ou contradizem (outro titular → baixa).
 // A expansão recursiva fica com o SE: o painel oferece "Relacionados" em cada candidato.
-import { fetchWithTimeout, mapPool, type FetchLike } from './http.ts';
+import { fetchRetrying, fetchWithTimeout, mapPool, type FetchLike } from './http.ts';
 import { pemToDer, subjectOrganizations } from './x509.ts';
 
 export type Confidence = 'alta' | 'média' | 'baixa';
@@ -153,8 +153,8 @@ export function certHints(rows: CrtRow[], domain: string): CertHints {
 }
 
 async function crtJson(url: string, fetchImpl: FetchLike, timeoutMs: number): Promise<CrtRow[]> {
-  const res = await fetchWithTimeout(fetchImpl, url, { headers: { Accept: 'application/json' } }, timeoutMs);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetchRetrying(fetchImpl, url, { headers: { Accept: 'application/json' } }, timeoutMs);
+  if (!res.ok) throw new Error(`HTTP ${res.status}${res.status >= 500 ? ' (crt.sh instável; tente de novo em alguns segundos)' : ''}`);
   return (await res.json()) as CrtRow[];
 }
 
@@ -203,7 +203,7 @@ export async function findRelated(domain: string, opts: { org?: string; hints?: 
     if (opts.org) return n;
     // O download do PEM no crt.sh às vezes leva dezenas de segundos: vale o primeiro OV que responder com O=.
     const orgsOf = async (id: number) => {
-      const res = await fetchWithTimeout(deps.fetchImpl, `https://crt.sh/?d=${id}`, {}, timeoutMs);
+      const res = await fetchRetrying(deps.fetchImpl, `https://crt.sh/?d=${id}`, {}, timeoutMs);
       const pem = res.ok ? await res.text() : '';
       const orgs = pem.includes('BEGIN CERTIFICATE') ? subjectOrganizations(pemToDer(pem)) : [];
       if (!orgs.length) throw new Error(`certificado #${id} sem O=`);
