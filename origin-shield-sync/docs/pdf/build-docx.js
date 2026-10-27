@@ -124,8 +124,6 @@ const body = [
   table(null, [
     ['Painel e API', '`https://shieldsync.azion.app`'],
     ['Execução', 'Azion Functions, sem servidor para manter'],
-    ['Network List', 'Azion Origin Shield, ID `187`'],
-    ['Código', 'Repositório privado `BrunoAzionGit/origin-shield-sync`'],
   ], [2400, 7238]),
   gap(),
   ...note('**Sem SDKs:** todas as assinaturas (AWS SigV4, JWT RS256 do Google, HTTP Signature da OCI e OAuth da Azure) são feitas com WebCrypto. O pacote da Function tem cerca de 38 KiB e roda sem cold start.'),
