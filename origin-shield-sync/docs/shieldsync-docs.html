@@ -125,8 +125,8 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <li><a href="#agendamento">Agendamento (cron)</a></li>
     <li><a href="#seguranca">Segurança</a></li>
     <li><a href="#erros">Erros comuns</a></li>
-    <li><a href="#operacao">Deploy e operação</a></li>
     <li><a href="#limites">Limites</a></li>
+    <li><a href="#env">Anexo: exemplo de .env</a></li>
   </ol>
 </nav>
 
@@ -202,7 +202,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
   <ol class="steps">
     <li><strong>Abra o painel</strong> em <a href="https://shieldsync.azion.app/" target="_blank" rel="noopener">https://shieldsync.azion.app/</a> e informe o <code>SYNC_TOKEN</code>. Peça o token a quem administra a Function.</li>
     <li><strong>Preencha a seção Azion</strong> com um Personal Token que tenha leitura de Network Lists.</li>
-    <li><strong>Preencha só as nuvens que vai usar.</strong> Para cada uma, informe credenciais e alvos (SGs, NSG, regra). Você também pode clicar em <em>Carregar .env</em> para preencher a partir de um arquivo local.</li>
+    <li><strong>Preencha só as nuvens que vai usar.</strong> Para cada uma, informe credenciais e alvos (SGs, NSG, regra). Você também pode clicar em <em>Carregar .env</em> para preencher a partir de um arquivo local (modelo no <a href="#env">anexo</a>).</li>
     <li><strong>Clique em Ver plano.</strong> É um dry run: mostra o que mudaria em cada nuvem sem alterar nada.</li>
     <li><strong>Revise e clique em Aplicar.</strong> Rode <em>Ver plano</em> de novo em seguida. O resultado esperado é <span class="pill mut">noop</span> em todas as nuvens.</li>
   </ol>
@@ -473,33 +473,6 @@ jobs:
   </table></div>
 </section>
 
-<section id="operacao">
-  <h2>Deploy e operação</h2>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Recurso</th><th>Valor</th></tr></thead>
-    <tbody>
-      <tr><td>Domínio</td><td><code>https://shieldsync.azion.app</code></td></tr>
-      <tr><td>Domínio do Workload</td><td><code>https://ycxubk5m1lm.map.azionedge.net</code></td></tr>
-      <tr><td>Application</td><td><code>1793040635</code></td></tr>
-      <tr><td>Function / instância</td><td><code>84627</code> / <code>57775</code></td></tr>
-      <tr><td>Workload</td><td><code>1793049499</code></td></tr>
-      <tr><td>Repositório</td><td><a href="https://github.com/BrunoAzionGit/origin-shield-sync" target="_blank" rel="noopener">BrunoAzionGit/origin-shield-sync</a> (privado)</td></tr>
-    </tbody>
-  </table></div>
-  <h3>Publicar uma nova versão</h3>
-  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>npm install
-npm run typecheck &amp;&amp; npm test
-azion deploy --local</code></pre></div>
-  <p>O workflow <code>.github/workflows/azion-deploy.yml</code> faz o mesmo pela aba Actions do GitHub e precisa do secret <code>AZION_PERSONAL_TOKEN</code>.</p>
-  <h3>Logs</h3>
-  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>azion logs cells --function-id 84627 --tail</code></pre></div>
-  <h3>Rodar localmente</h3>
-  <p>Requer Node 22.18 ou mais recente. O modo demo simula a Azion e as quatro nuvens, sem nenhuma credencial:</p>
-  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>npm run dev:demo   # http://localhost:8788, token "demo"
-npm run dev        # APIs reais, variáveis do .env
-npm run plan       # dry run pela linha de comando
-npm run sync       # aplica pela linha de comando</code></pre></div>
-</section>
 
 <section id="limites">
   <h2>Limites a conhecer</h2>
@@ -510,6 +483,68 @@ npm run sync       # aplica pela linha de comando</code></pre></div>
     <li><strong>OCI:</strong> 120 regras por NSG (entrada + saída) e 5 NSGs por VNIC, por padrão. As alterações são enviadas em lotes de 25.</li>
     <li><strong>API v3 da Azion:</strong> a leitura usa <code>api.azionapi.net</code>, que será descontinuada. Ao migrar para a v4, ajuste <code>AZION_API_BASE</code> e o parser em <code>src/azion.ts</code>.</li>
   </ul>
+</section>
+
+<section id="env">
+  <h2>Anexo: exemplo de .env</h2>
+  <p>Modelo com todas as variáveis aceitas. Preencha só as nuvens que vai usar e deixe as demais vazias. Linhas com <code>#</code> são opcionais e mostram o valor padrão.</p>
+  <p>Use o arquivo de três formas: no botão <em>Carregar .env</em> do painel, como base para cadastrar as Environment Variables na Azion ou para rodar localmente. O arquivo preenchido contém segredos: não o envie por e-mail nem o versione no git.</p>
+  <div class="code"><span class="lang">.env</span><button class="copy" type="button">copiar</button><pre><code># --- Azion ---------------------------------------------------------------
+AZION_TOKEN=                       # personal token com leitura de Network Lists
+AZION_NETWORK_LIST_ID=187          # Origin Shield
+# AZION_API_BASE=https://api.azionapi.net
+# MIN_EXPECTED_CIDRS=1             # aborta se a lista vier com menos CIDRs que isso
+
+# --- Proteção dos endpoints /plan e /sync -------------------------------
+SYNC_TOKEN=                        # gere com: openssl rand -hex 32
+
+# --- AWS (deixe tudo vazio para pular) -----------------------------------
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+# AWS_SESSION_TOKEN=               # só para credenciais temporárias
+AWS_REGION=us-east-1
+AWS_SECURITY_GROUP_IDS=            # sg-aaa,sg-bbb,sg-ccc (ordem = ordem de preenchimento)
+AWS_PORTS=443                      # ex.: 80,443 ou 8000-8010
+# AWS_PROTOCOL=tcp
+# AWS_BATCH_SIZE=50                # máx. de CIDRs por SG (por família IPv4/IPv6)
+# AWS_MAX_RULES_PER_SG=60          # cota &quot;inbound rules per SG&quot; da conta
+# AWS_RULE_DESCRIPTION=azion-origin-shield   # marcador das regras gerenciadas
+
+# --- Azure (deixe tudo vazio para pular) ---------------------------------
+AZURE_TENANT_ID=
+AZURE_CLIENT_ID=
+AZURE_CLIENT_SECRET=
+AZURE_SUBSCRIPTION_ID=
+AZURE_RESOURCE_GROUP=
+AZURE_NSG_NAME=
+# AZURE_RULE_NAME=allow-azion-origin-shield
+# AZURE_RULE_PRIORITY=200          # só usada ao criar a regra
+# AZURE_PORTS=443                  # só usada ao criar a regra
+# AZURE_IPV6_MODE=separate         # separate | same | skip
+
+# --- Google Cloud (deixe tudo vazio para pular) --------------------------
+GCP_SERVICE_ACCOUNT_JSON=          # conteúdo da chave JSON da service account, numa linha
+# GCP_PROJECT_ID=                  # padrão: project_id da chave
+# GCP_FIREWALL_RULE=allow-azion-origin-shield
+# GCP_NETWORK=default              # só usada ao criar a regra (nome ou projects/…/global/networks/…)
+# GCP_PRIORITY=1000                # só usada ao criar a regra
+# GCP_PORTS=443                    # só usada ao criar a regra
+# GCP_TARGET_TAGS=                 # web,api (vazio = todas as instâncias da rede)
+# GCP_IPV6_MODE=separate           # separate | same | skip
+# GCP_MAX_RANGES_PER_RULE=5000
+
+# --- OCI (deixe tudo vazio para pular) -----------------------------------
+OCI_TENANCY_OCID=
+OCI_USER_OCID=
+OCI_FINGERPRINT=                   # aa:bb:cc:… da API key
+OCI_PRIVATE_KEY=                   # PEM da API key (sem senha); &quot;\n&quot; literal é aceito
+OCI_REGION=sa-saopaulo-1
+OCI_NSG_IDS=                       # ocid1.networksecuritygroup…,ocid1.networksecuritygroup… (ordem = preenchimento)
+# OCI_PORTS=443
+# OCI_PROTOCOL=tcp
+# OCI_BATCH_SIZE=50                # máx. de CIDRs por NSG (IPv4 + IPv6)
+# OCI_MAX_RULES_PER_NSG=120        # cota de regras por NSG (entrada + saída)
+# OCI_RULE_DESCRIPTION=azion-origin-shield</code></pre></div>
 </section>
 
 <footer>Shield Sync · origin-shield-sync · Atualizado em outubro de 2026</footer>
