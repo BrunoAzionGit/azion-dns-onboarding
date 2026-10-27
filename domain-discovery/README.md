@@ -19,16 +19,48 @@ Tudo é consulta pública e passiva: DNS via DNS-over-HTTPS (Cloudflare, com Goo
 
 | Rota | Auth | O que faz |
 |---|---|---|
-| `GET /` | não (a página pede o token) | Painel |
+| `GET /` | não (a página pede o login) | Painel |
+| `POST /auth` | `Bearer <token>` | Só valida o token. Devolve `{ ok, via, securityTrailsOnServer }`. É o que o login do painel chama. |
 | `GET /health` | não | `{ "ok": true }`, sem consultas externas |
-| `POST /discover` | `Bearer DISCOVERY_TOKEN` | `{ "domain": "exemplo.com.br" }` → `apex` (DNS raiz), `hosts` (ordenados por relevância), `sources`, `wildcard` |
-| `POST /related` | `Bearer DISCOVERY_TOKEN` | `{ "domain": "…", "org"?: "…", "certHints"?: {…} }` → `owner` (titular RDAP), `organizations`, `candidates` com `confidence`, `sources` e `notes` |
-| `POST /rdap` | `Bearer DISCOVERY_TOKEN` | `{ "owner": {…}, "candidates": [{ "domain", "sources" }] }` → candidatos confirmados pelo RDAP. Até 10 por chamada. |
-| `POST /probe` | `Bearer DISCOVERY_TOKEN` | `{ "domain": "…", "hosts": ["www.exemplo.com.br", …] }` → `results` com categoria, borda, plataforma, WAF, HTTP, DNS, `score`, `reasons` e `pitch`. Até 25 hosts por chamada, todos dentro de `domain`. |
+| `POST /discover` | `Bearer <token>` | `{ "domain": "exemplo.com.br" }` → `apex` (DNS raiz), `hosts` (ordenados por relevância), `sources`, `wildcard` |
+| `POST /related` | `Bearer <token>` | `{ "domain": "…", "org"?: "…", "certHints"?: {…}, "securityTrailsKey"?: "…" }` → `owner` (titular RDAP), `organizations`, `candidates` com `confidence`, `sources` e `notes` |
+| `POST /rdap` | `Bearer <token>` | `{ "owner": {…}, "candidates": [{ "domain", "sources" }] }` → candidatos confirmados pelo RDAP. Até 10 por chamada. |
+| `POST /probe` | `Bearer <token>` | `{ "domain": "…", "hosts": ["www.exemplo.com.br", …] }` → `results` com categoria, borda, plataforma, WAF, HTTP, DNS, `score`, `reasons` e `pitch`. Até 25 hosts por chamada, todos dentro de `domain`. |
 
 O painel chama `/discover` uma vez e depois `/probe` em lotes de 20 (3 em paralelo), até os 400 hosts mais relevantes. Assim nenhuma execução da Function fica longa.
 
 O token é obrigatório porque, sem ele, a Function seria um scanner aberto. Pelo mesmo motivo `/probe` recusa hosts fora do domínio informado.
+
+## Login e autenticação
+
+O painel abre numa tela de login com dois campos:
+
+- **Personal token da Azion** (obrigatório): cada analista usa o próprio, criado no Console, em menu da conta → *Personal Tokens*.
+- **Chave da API do SecurityTrails** (opcional): liga essa fonte na busca de domínios relacionados.
+
+Como funciona:
+
+1. O painel manda o token em `Authorization: Bearer …` para `POST /auth`.
+2. A Function chama `GET https://api.azion.com/v4/workspace/applications?page_size=1` com `Authorization: Token …`:
+   - **200** → válido;
+   - **403** → válido, mas sem permissão nesse recurso (ainda prova que é um token da Azion);
+   - **401** → inválido ou expirado;
+   - qualquer outra coisa → 503, sem afirmar nada.
+3. O resultado fica em cache por hash do token (`AUTH_CACHE_SECONDS`, padrão 300 s; token inválido, 30 s), para os lotes de `/probe` não chamarem a API da Azion a cada requisição.
+4. Todas as rotas `POST` passam pela mesma validação. Se o token expirar ou for revogado no meio do uso, o painel volta para o login.
+
+O que acontece com cada credencial:
+
+- **Token da Azion:** usado só nessa chamada de validação. Não é gravado no servidor, não vai para log e não é repassado a nenhum outro serviço.
+- **Chave do SecurityTrails:** vai no corpo de `/related` e é usada só naquela chamada. Também não é gravada nem devolvida na resposta. Sem chave no painel, vale a `SECURITYTRAILS_API_KEY` do servidor, se existir.
+- **No navegador:** os dois ficam em `sessionStorage`, só naquela aba, e somem ao fechar a aba ou clicar em **Sair**. O link **Discovery** dos domínios relacionados abre outra aba já logada, porque o navegador copia o `sessionStorage` para ela.
+
+**Atenção: qualquer token válido de qualquer conta da Azion passa.** A validação prova que a pessoa tem uma conta na Azion, não que ela é do seu time. Hoje a Function não confere a qual conta o token pertence. Enquanto isso não existir, não divulgue a URL fora do time.
+
+Outros pontos:
+
+- **Personal token tem os poderes do usuário que o criou.** A Function só faz a leitura acima, mas oriente os analistas a criar um token só para esta ferramenta, com validade curta.
+- **`DISCOVERY_TOKEN` continua aceito como token de serviço** (automação, CI, modo demo), se estiver definido. Ele não passa pela API da Azion.
 
 ## Serviço e região da origem
 
@@ -101,12 +133,14 @@ A detecção pesa mais o que vem da resposta HTTP (headers, `Server`, cookies) d
 
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
-| `DISCOVERY_TOKEN` | sim | | Segredo do painel e da API. Gere com `openssl rand -hex 32` e cadastre como Environment Variable **secret**. |
+| `DISCOVERY_TOKEN` | | | Token de serviço opcional (automação, CI). Se definido, também é aceito no lugar do token da Azion. Gere com `openssl rand -hex 32` e cadastre como Environment Variable **secret**. |
+| `AUTH_CACHE_SECONDS` | | `300` | Por quanto tempo um token da Azion validado fica em cache |
+| `AZION_API_BASE` | | `https://api.azion.com/v4` | Base da API usada para validar o token |
 | `CT_TIMEOUT_MS` | | `15000` | Prazo de crt.sh e Cert Spotter |
 | `HTTP_TIMEOUT_MS` | | `6000` | Prazo do `GET` em cada host (por esquema) |
 | `DNS_TIMEOUT_MS` | | `4000` | Prazo de cada consulta DoH |
 | `MAX_HOSTS` | | `1500` | Máximo de nomes devolvidos por `/discover` |
-| `SECURITYTRAILS_API_KEY` | | | Liga o SecurityTrails em `/related`. Cadastre como variável **secret**: ela nunca vai para o navegador. |
+| `SECURITYTRAILS_API_KEY` | | | Chave do SecurityTrails do servidor, usada quando o analista não informa a dele no login. Cadastre como variável **secret**: ela nunca vai para o navegador. |
 | `RELATED_TIMEOUT_MS` | | `25000` | Prazo de cada consulta do `/related` (crt.sh por organização costuma ser lento) |
 
 Na Function, cada chave é procurada nos args da Function Instance e depois nas Environment Variables da conta. Localmente, no `.env` (copie de `.env.example`).
@@ -121,7 +155,7 @@ npm run dev:demo
 
 `dev:demo` sobe em http://localhost:8790 com tudo simulado ([`src/demo.ts`](src/demo.ts)), token `demo`, para qualquer domínio digitado. Serve para demonstrar o painel sem sair para a internet.
 
-`npm run dev` faz as consultas reais com o `DISCOVERY_TOKEN` do `.env`.
+`npm run dev` faz as consultas reais. No login, entre com o seu personal token da Azion, ou com o `DISCOVERY_TOKEN` do `.env`, se houver.
 
 ## Deploy
 
@@ -130,7 +164,7 @@ npm run build:check
 npm run deploy
 ```
 
-Depois cadastre `DISCOVERY_TOKEN` como Environment Variable secret na conta da Azion.
+Não é preciso cadastrar nenhuma variável: os analistas entram com o próprio token da Azion. Cadastre como Environment Variable **secret** só o que for usar: `SECURITYTRAILS_API_KEY`, para ter uma chave padrão do time, e/ou `DISCOVERY_TOKEN`, para automação.
 
 ## Limites conhecidos
 

@@ -1,15 +1,17 @@
 // Rotas HTTP da Function:
 //   GET  /          → painel HTML
 //   GET  /health    → sem autenticação, não faz nenhuma consulta externa
+//   POST /auth      → só valida o token (o painel usa no login)
 //   POST /discover  → { domain } → visão do DNS raiz + lista de subdomínios (Certificate Transparency + lista comum)
 //   POST /probe     → { domain, hosts[] } → DNS, HTTP, CDN/WAF e pontuação de até MAX_PROBE_BATCH hosts
-//   POST /related   → { domain, org? } → domínios relacionados (organização do certificado, SANs, SecurityTrails) + titular RDAP
+//   POST /related   → { domain, org?, securityTrailsKey? } → domínios relacionados (organização do certificado, SANs, SecurityTrails) + titular RDAP
 //   POST /rdap      → { owner, candidates[] } → confirma até MAX_RDAP_BATCH candidatos pelo RDAP contra o titular de origem
 // O painel chama /discover uma vez e /probe em lotes, para nenhuma execução ficar longa.
-// /discover e /probe exigem "Authorization: Bearer <DISCOVERY_TOKEN>": sem isso a Function viraria
-// um scanner aberto. Os hosts de /probe têm que pertencer ao domínio informado. /rdap só consulta
+// Todas as rotas POST exigem "Authorization: Bearer <personal token da Azion>", validado na API da
+// Azion (auth.ts), ou o DISCOVERY_TOKEN de serviço: sem isso a Function viraria um scanner aberto. Os hosts de /probe têm que pertencer ao domínio informado. /rdap só consulta
 // o RDAP (dados de registro públicos) e nunca toca nos hosts dos candidatos.
 import { inspectApex } from './apex.ts';
+import { authenticate, type GetEnv } from './auth.ts';
 import { createResolver } from './dns.ts';
 import { mapPool, type FetchLike } from './http.ts';
 import { probeHost } from './probe.ts';
@@ -17,7 +19,7 @@ import { confirmByRdap, findRelated, type Candidate, type CertHints, type Owner 
 import { discoverSubdomains, inScope, normalizeDomain } from './subdomains.ts';
 import { PAGE } from './ui.ts';
 
-export type GetEnv = (key: string) => string | undefined;
+export type { GetEnv };
 
 export const MAX_PROBE_BATCH = 25;
 export const MAX_RDAP_BATCH = 10;
@@ -29,17 +31,6 @@ const json = (status: number, body: unknown) =>
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
-
-// Compara hashes para não vazar o token por tempo de resposta.
-async function safeEqual(a: string, b: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', enc.encode(s))));
-  const ua = new Uint8Array(x);
-  const ub = new Uint8Array(y);
-  let diff = 0;
-  for (let i = 0; i < ua.length; i++) diff |= ua[i] ^ ub[i];
-  return diff === 0;
-}
 
 // Dicas de certificado devolvidas pelo /discover e reenviadas pelo painel: só ids e hostnames, com limite.
 function parseHints(v: unknown): CertHints | undefined {
@@ -61,24 +52,24 @@ export async function handleRequest(request: Request, opts: { getEnv: GetEnv; fe
   if (path === '/' && request.method === 'GET') {
     return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
-  if (!['/discover', '/probe', '/related', '/rdap'].includes(path) || request.method !== 'POST') {
-    return json(404, { error: 'Use GET /, POST /discover, POST /probe, POST /related, POST /rdap ou GET /health' });
+  if (!['/auth', '/discover', '/probe', '/related', '/rdap'].includes(path) || request.method !== 'POST') {
+    return json(404, { error: 'Use GET /, POST /auth, POST /discover, POST /probe, POST /related, POST /rdap ou GET /health' });
   }
 
-  const token = opts.getEnv('DISCOVERY_TOKEN')?.trim();
-  if (!token) return json(500, { error: 'Defina DISCOVERY_TOKEN para proteger /discover, /probe, /related e /rdap' });
-  const auth = request.headers.get('Authorization') ?? '';
-  if (!(await safeEqual(auth.startsWith('Bearer ') ? auth.slice(7) : '', token))) return json(401, { error: 'Não autorizado' });
+  const fetchImpl = opts.fetchImpl ?? ((input, init) => fetch(input, init));
+  // Autentica antes de ler o corpo, para não processar nada de quem não tem acesso.
+  const auth = await authenticate(request.headers.get('Authorization'), { getEnv: opts.getEnv, fetchImpl });
+  if (!auth.ok) return json(auth.status, { error: auth.error });
+  if (path === '/auth') return json(200, { ok: true, via: auth.via, securityTrailsOnServer: !!opts.getEnv('SECURITYTRAILS_API_KEY')?.trim() });
 
   const raw = await request.text();
   if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return json(413, { error: `Corpo maior que ${MAX_BODY_BYTES} bytes` });
-  let body: { domain?: unknown; hosts?: unknown; org?: unknown; owner?: unknown; candidates?: unknown; certHints?: unknown };
+  let body: { domain?: unknown; hosts?: unknown; org?: unknown; owner?: unknown; candidates?: unknown; certHints?: unknown; securityTrailsKey?: unknown };
   try {
     body = JSON.parse(raw || '{}');
   } catch {
     return json(400, { error: 'Corpo não é JSON válido' });
   }
-  const fetchImpl = opts.fetchImpl ?? ((input, init) => fetch(input, init));
   const t0 = Date.now();
 
   if (path === '/rdap') {
@@ -116,7 +107,8 @@ export async function handleRequest(request: Request, opts: { getEnv: GetEnv; fe
     const org = typeof body.org === 'string' ? body.org.trim().slice(0, 200) : '';
     const report = await findRelated(domain, { org, hints: parseHints(body.certHints) }, {
       fetchImpl,
-      securityTrailsKey: opts.getEnv('SECURITYTRAILS_API_KEY')?.trim() || undefined,
+      // A chave digitada no painel vale só para esta chamada; sem ela, usa a do servidor (se houver).
+      securityTrailsKey: (typeof body.securityTrailsKey === 'string' && body.securityTrailsKey.trim().slice(0, 200)) || opts.getEnv('SECURITYTRAILS_API_KEY')?.trim() || undefined,
       timeoutMs: num(opts.getEnv('RELATED_TIMEOUT_MS'), 25000),
     });
     return json(200, { ...report, durationMs: Date.now() - t0 });

@@ -239,7 +239,7 @@ export async function findRelated(domain: string, opts: { org?: string; hints?: 
           for (const r of body.records ?? []) add(r.hostname, 'securitytrails', r.computed?.company_name ? `empresa: ${r.computed.company_name}` : 'domínio associado');
           return body.records?.length ?? 0;
         })
-      : Promise.resolve(sources.push({ source: 'securitytrails', ok: false, found: 0, error: 'SECURITYTRAILS_API_KEY não definida', ms: 0 })),
+      : Promise.resolve(sources.push({ source: 'securitytrails', ok: false, found: 0, error: 'sem chave (informe no login do painel)', ms: 0 })),
   ]);
 
   const max = deps.maxCandidates ?? 300;

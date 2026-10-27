@@ -1,6 +1,8 @@
 // Painel servido em GET /: pede o DISCOVERY_TOKEN e o domínio, chama /discover uma vez e /probe em
 // lotes, e monta o relatório conforme os resultados chegam. Exporta CSV e um resumo em texto para o CRM.
-// O token fica em sessionStorage; o último domínio, em localStorage.
+// Login: o analista entra com o personal token da Azion (validado pela Function em /auth) e, se quiser,
+// a chave do SecurityTrails. Os dois ficam só em sessionStorage (somem ao fechar a aba); o último domínio,
+// em localStorage.
 import { CATEGORY_LABEL } from './score.ts';
 
 export const PAGE = /* html */ `<!doctype html>
@@ -17,6 +19,7 @@ export const PAGE = /* html */ `<!doctype html>
             --ok:#4cc38a; --warn:#e0a03a; --err:#f07167; --hot:#ff7a45; --mid:#e0b04a; --cold:#6b6b76; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display:none !important; } /* .bar e .who usam display:flex, que sobreporia o atributo */
   body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
   main { max-width:1180px; margin:0 auto; padding:24px 16px 64px; }
   h1 { font-size:20px; margin:0 0 4px; }
@@ -24,7 +27,13 @@ export const PAGE = /* html */ `<!doctype html>
   p.sub { margin:0 0 20px; color:var(--muted); }
   .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
   input, select { min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; }
-  #token { flex:0 1 200px; } #domain { flex:1 1 260px; }
+  #domain { flex:1 1 260px; }
+  .login { max-width:520px; }
+  .login label { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; font-size:13px; color:var(--muted); }
+  .login input { width:100%; }
+  .login p { font-size:13px; color:var(--muted); margin:0 0 12px; }
+  .who { font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:-8px 0 12px; }
+  .who button { padding:2px 10px; font-size:12px; }
   button { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; cursor:pointer; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:disabled { opacity:.5; cursor:default; }
@@ -80,8 +89,17 @@ export const PAGE = /* html */ `<!doctype html>
 <main>
   <h1>Domain Discovery</h1>
   <p class="sub">Prospecção de SE: subdomínios do prospect, quem entrega e protege cada host hoje, DNS e e-mail, e onde está a oportunidade para a Azion. Só consultas públicas. <span id="mode"></span></p>
-  <form class="bar" id="form">
-    <input id="token" type="password" placeholder="DISCOVERY_TOKEN" autocomplete="off">
+  <form class="card login" id="login" hidden>
+    <h2>Entrar</h2>
+    <p>Use o seu <b>personal token da Azion</b> (Console → menu da conta → <i>Personal Tokens</i>). Prefira um token só para isto, com validade curta.
+      Ele serve apenas para confirmar seu acesso na API da Azion: não é gravado no servidor e fica só nesta aba.</p>
+    <label>Personal token da Azion<input id="azToken" type="password" autocomplete="off" spellcheck="false" required></label>
+    <label>Chave da API do SecurityTrails <span>(opcional: amplia a busca de domínios relacionados)</span><input id="stKey" type="password" autocomplete="off" spellcheck="false"></label>
+    <button id="loginGo" class="primary" type="submit">Entrar</button>
+    <div id="loginMsg" class="small" style="margin-top:10px"></div>
+  </form>
+  <div class="who" id="who" hidden><span id="whoText"></span><button id="logout" type="button">Sair</button></div>
+  <form class="bar" id="form" hidden>
     <input id="domain" placeholder="dominio-do-prospect.com.br" autocomplete="off" spellcheck="false" autocapitalize="off">
     <button id="go" class="primary" type="submit">Descobrir</button>
     <button id="stop" type="button" hidden>Parar</button>
@@ -97,7 +115,49 @@ const PARALLEL = 3;
 const MAX_PROBE = 400;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-try { $('token').value = sessionStorage.getItem('discoveryToken') || ''; $('domain').value = localStorage.getItem('discoveryDomain') || ''; } catch {}
+try { $('domain').value = localStorage.getItem('discoveryDomain') || ''; } catch {}
+
+// ---------- Sessão ----------
+const store = {
+  get: (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch {} },
+};
+let session = { token: store.get('discoveryToken'), stKey: store.get('discoveryStKey'), stOnServer: store.get('discoveryStServer') === '1', via: store.get('discoveryVia') };
+
+function showApp(on) {
+  $('login').hidden = on; $('form').hidden = !on; $('who').hidden = !on;
+  if (on) $('whoText').textContent = 'Conectado com ' + (session.via === 'service' ? 'token de serviço' : 'token da Azion') + ' · SecurityTrails: ' + (session.stKey ? 'sua chave' : session.stOnServer ? 'chave do servidor' : 'desligado');
+  else $('azToken').focus();
+}
+function logout(msg) {
+  session = { token: '', stKey: '', stOnServer: false, via: '' };
+  for (const k of ['discoveryToken', 'discoveryStKey', 'discoveryStServer', 'discoveryVia']) store.set(k, '');
+  $('azToken').value = ''; $('stKey').value = '';
+  $('loginMsg').innerHTML = msg ? '<span class="err">' + esc(msg) + '</span>' : '';
+  showApp(false);
+}
+$('logout').onclick = () => { logout(''); $('out').innerHTML = ''; setStatus('', 0); };
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  const token = $('azToken').value.trim();
+  if (!token) return;
+  $('loginGo').disabled = true; $('loginMsg').textContent = 'Validando o token na API da Azion…';
+  try {
+    const res = await fetch('/auth', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    session = { token, stKey: $('stKey').value.trim(), stOnServer: !!data.securityTrailsOnServer, via: data.via };
+    store.set('discoveryToken', session.token); store.set('discoveryStKey', session.stKey);
+    store.set('discoveryStServer', session.stOnServer ? '1' : ''); store.set('discoveryVia', session.via);
+    $('azToken').value = ''; $('stKey').value = ''; $('loginMsg').textContent = '';
+    showApp(true);
+    if (fromHash) $('form').requestSubmit();
+  } catch (err) {
+    $('loginMsg').innerHTML = '<span class="err">' + esc(err.message) + '</span>';
+  } finally {
+    $('loginGo').disabled = false;
+  }
+};
 
 let state = null;
 let stopped = false;
@@ -108,9 +168,10 @@ const chips = (list, mono) => list && list.length ? '<div class="chips">' + list
 const scoreBadge = (n) => '<span class="score ' + (n >= 60 ? 's-hot' : n >= 35 ? 's-mid' : 's-cold') + '">' + n + '</span>';
 
 async function api(path, body) {
-  const res = await fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + $('token').value.trim(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({ error: 'Resposta inválida (HTTP ' + res.status + ')' }));
-  if (res.status === 401) throw new Error('Token inválido.');
+  // Token expirou ou foi revogado no meio do uso: volta para o login.
+  if (res.status === 401) { logout(data.error || 'Sessão expirada. Entre de novo.'); throw new Error(data.error || 'Token inválido.'); }
   if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
   return data;
 }
@@ -301,7 +362,7 @@ function renderRelated() {
       const o = rel.owner;
       h += '<dl style="margin-bottom:10px"><dt>Titular de ' + esc(state.discover.domain) + '</dt><dd>' + (o.kind === 'pf' ? 'pessoa física' : esc(o.name || '—')) + (o.cnpj ? ' · CNPJ <code>' + esc(o.cnpj) + '</code>' : '') + (o.error ? ' <span class="muted small">(' + esc(o.error) + ')</span>' : '') + '</dd>'
         + '<dt>Organização buscada</dt><dd>' + chips(rel.organizations) + '</dd>'
-        + '<dt>Fontes</dt><dd class="small">' + rel.sources.map((x) => esc(x.source) + ': ' + (x.ok ? x.found : '<span class="' + (/não definida/.test(x.error) ? 'muted' : 'err') + '">' + esc(x.error) + '</span>')).join(' · ') + '</dd></dl>';
+        + '<dt>Fontes</dt><dd class="small">' + rel.sources.map((x) => esc(x.source) + ': ' + (x.ok ? x.found : '<span class="' + (/sem chave/.test(x.error) ? 'muted' : 'err') + '">' + esc(x.error) + '</span>')).join(' · ') + '</dd></dl>';
     }
     if (rel.list.length) {
       const by = (c) => rel.list.filter((x) => x.confidence === c).length;
@@ -363,7 +424,7 @@ async function searchRelated(org) {
   rel = { orgInput: org, owner: null, organizations: [], sources: [], list: [], busy: true, status: 'Buscando certificados pela organização e o titular no RDAP… o crt.sh pode levar até 30 s.' };
   renderRelated();
   try {
-    const r = await api('/related', { domain: state.discover.domain, org, certHints: state.discover.certHints });
+    const r = await api('/related', { domain: state.discover.domain, org, certHints: state.discover.certHints, securityTrailsKey: session.stKey || undefined });
     Object.assign(rel, { owner: r.owner, organizations: r.organizations, sources: r.sources });
     mergeCandidates(r.candidates, 1, null);
     await confirmRdap();
@@ -379,7 +440,7 @@ async function expandRelated(domain) {
   const parent = rel.list.find((c) => c.domain === domain);
   rel.busy = true; rel.status = 'Buscando relacionados de ' + esc(domain) + '…'; renderRelated();
   try {
-    const r = await api('/related', { domain });
+    const r = await api('/related', { domain, securityTrailsKey: session.stKey || undefined });
     parent.expanded = true;
     mergeCandidates(r.candidates, parent.depth + 1, domain);
     await confirmRdap();
@@ -398,7 +459,7 @@ async function run(e) {
   e.preventDefault();
   const domain = $('domain').value.trim();
   if (!domain) return $('domain').focus();
-  try { sessionStorage.setItem('discoveryToken', $('token').value.trim()); localStorage.setItem('discoveryDomain', domain); } catch {}
+  try { localStorage.setItem('discoveryDomain', domain); } catch {}
   stopped = false; filter = { q: '', cat: '' }; sort = { key: 'score', dir: -1 }; rel = null;
   $('go').disabled = true; $('stop').hidden = false;
   $('out').innerHTML = '';
@@ -434,15 +495,17 @@ async function run(e) {
 }
 $('form').onsubmit = run;
 $('stop').onclick = () => { stopped = true; $('stop').disabled = true; setTimeout(() => ($('stop').disabled = false), 500); };
-// "Discovery" num domínio relacionado abre nova aba com #d=dominio: preenche e já roda se houver token.
+// "Discovery" num domínio relacionado abre nova aba com #d=dominio: preenche e já roda se já estiver logado
+// (o sessionStorage é copiado para a aba aberta pelo link).
 const fromHash = new URLSearchParams(location.hash.slice(1)).get('d');
 if (fromHash) $('domain').value = fromHash;
+showApp(!!session.token);
 fetch('/demo/info').then((r) => r.ok ? r.json() : null).then((d) => {
   if (!d) return;
-  $('mode').innerHTML = '<b>Modo demo</b>: consultas simuladas, token <code>' + esc(d.token) + '</code>.';
-  if (!$('token').value) $('token').value = d.token;
+  $('mode').innerHTML = '<b>Modo demo</b>: consultas simuladas, entre com o token <code>' + esc(d.token) + '</code>.';
+  if (!session.token) $('azToken').value = d.token;
   if (!$('domain').value) $('domain').value = d.domain;
-}).catch(() => {}).finally(() => { if (fromHash && $('token').value) $('form').requestSubmit(); });
+}).catch(() => {}).finally(() => { if (fromHash && session.token) $('form').requestSubmit(); });
 </script>
 </body>
 </html>`;

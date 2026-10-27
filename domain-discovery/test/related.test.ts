@@ -98,7 +98,7 @@ describe('findRelated + confirmByRdap (demo)', () => {
     expect(Object.keys(by).sort()).toEqual(['acme-pagamentos.com.br', 'acmeshop.com', 'marcaadquirida.com.br', 'parceiro-logistica.com.br']);
     expect(by['acme-pagamentos.com.br'].sources.map((s) => s.type).sort()).toEqual(['cert-org', 'san']);
     expect(by['parceiro-logistica.com.br'].confidence).toBe('média');
-    expect(r.sources.find((s) => s.source === 'securitytrails')).toMatchObject({ ok: false, error: 'SECURITYTRAILS_API_KEY não definida' });
+    expect(r.sources.find((s) => s.source === 'securitytrails')).toMatchObject({ ok: false, error: 'sem chave (informe no login do painel)' });
 
     const confirmed = Object.fromEntries((await confirmByRdap(r.owner, r.candidates, fetchImpl)).map((c) => [c.domain, c]));
     expect(confirmed['acme-pagamentos.com.br']).toMatchObject({ confidence: 'alta', rdap: { sameOwner: true, cnpj: '12.345.678/0002-71' } });

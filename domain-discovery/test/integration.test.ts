@@ -28,11 +28,12 @@ describe('handler', () => {
     expect(health.calls).toEqual([]);
   });
 
-  it('exige DISCOVERY_TOKEN configurado e correto', async () => {
-    expect((await call('/discover', { domain: D }, { env: {} }).res).status).toBe(500);
+  it('sem token, ou com token fora do formato, recusa sem consultar nada', async () => {
+    const none = call('/discover', { domain: D }, { token: '' });
+    expect((await none.res).status).toBe(401);
     const wrong = call('/discover', { domain: D }, { token: 'errado' });
     expect((await wrong.res).status).toBe(401);
-    expect(wrong.calls).toEqual([]);
+    expect([...none.calls, ...wrong.calls]).toEqual([]);
   });
 
   it('valida domínio e escopo dos hosts', async () => {
