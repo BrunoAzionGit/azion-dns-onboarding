@@ -1,0 +1,27 @@
+{
+  "name": "origin-shield-sync",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Azion Function que sincroniza a Network List do Origin Shield com Security Groups da AWS e um NSG da Azure",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:check": "node scripts/build-check.mjs",
+    "plan": "node --env-file=.env scripts/sync.ts",
+    "sync": "node --env-file=.env scripts/sync.ts --apply",
+    "dev": "node --env-file=.env scripts/dev-server.ts",
+    "dev:demo": "node scripts/dev-server.ts --demo",
+    "variables": "node --env-file=.env scripts/push-variables.mjs",
+    "variables:apply": "node --env-file=.env scripts/push-variables.mjs --apply",
+    "deploy": "azion deploy --local"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "azion": "^3.1.5",
+    "esbuild": "0.21.5",
+    "typescript": "5.8.3",
+    "vitest": "2.1.8"
+  }
+}
