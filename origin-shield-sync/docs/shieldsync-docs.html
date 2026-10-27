@@ -1,0 +1,534 @@
+<title>Shield Sync</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: índice fixo à esquerda no desktop, coluna única de leitura (~70ch) no celular. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #17202c;
+  --muted: #5a6677;
+  --line: #dde2e9;
+  --accent: #d9531c;
+  --accent-soft: #fbe9e0;
+  --code-bg: #eef1f5;
+  --ok: #1d7a4c;
+  --warn: #9a6200;
+  --err: #b4292a;
+  --font-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d; --surface: #171e27; --fg: #e5e9ef; --muted: #98a3b3; --line: #2a3442;
+    --accent: #f27a45; --accent-soft: #3a2218; --code-bg: #1d2530;
+    --ok: #5cc28d; --warn: #e0a83a; --err: #f07070; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d; --surface: #171e27; --fg: #e5e9ef; --muted: #98a3b3; --line: #2a3442;
+  --accent: #f27a45; --accent-soft: #3a2218; --code-bg: #1d2530;
+  --ok: #5cc28d; --warn: #e0a83a; --err: #f07070; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 56px; padding-block: 48px 96px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 14px; }
+nav.toc .brand { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: -0.01em; margin-bottom: 4px; }
+nav.toc .brand span { color: var(--accent); }
+nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; counter-reset: s; }
+nav.toc a { display: block; color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent; }
+nav.toc a:hover { color: var(--fg); background: var(--code-bg); }
+nav.toc a:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { min-width: 0; max-width: 780px; }
+header.hero { padding-bottom: 32px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--font-display); font-size: clamp(32px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.025em; margin: 10px 0 14px; text-wrap: balance; }
+.lede { font-size: 18px; color: var(--muted); max-width: 64ch; margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 22px; }
+.chip { font-family: var(--font-mono); font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); }
+.chip b { color: var(--accent); font-weight: 500; }
+section { padding-top: 44px; scroll-margin-top: 16px; }
+h2 { font-family: var(--font-display); font-size: 26px; letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 14px; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-size: 18px; margin: 28px 0 8px; }
+p, li { max-width: 68ch; }
+p { margin: 0 0 14px; }
+ul, ol { padding-left: 22px; margin: 0 0 14px; }
+li { margin-bottom: 6px; }
+a { color: var(--accent); }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.code { position: relative; margin: 10px 0 18px; }
+.code pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; }
+.code pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.code .lang { position: absolute; top: 0; left: 14px; transform: translateY(-50%); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--bg); padding: 0 6px; }
+.copy { position: absolute; top: 8px; right: 8px; font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 5px; padding: 3px 8px; cursor: pointer; }
+.copy:hover { color: var(--fg); }
+.table-wrap { overflow-x: auto; margin: 10px 0 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+.note { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 14px 16px; margin: 14px 0 20px; font-size: 15px; }
+.note.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.note.key { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.note strong:first-child { display: block; font-family: var(--font-display); margin-bottom: 4px; }
+.note p:last-child { margin-bottom: 0; }
+.steps { list-style: none; padding: 0; counter-reset: st; display: grid; gap: 14px; }
+.steps > li { counter-increment: st; position: relative; padding-left: 44px; max-width: none; }
+.steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px; display: grid; place-items: center; }
+.pill { font-family: var(--font-mono); font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.err { color: var(--err); } .pill.mut { color: var(--muted); }
+.flow { margin: 12px 0 22px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+.flow svg { display: block; min-width: 640px; width: 100%; height: auto; }
+.flow text { font-family: var(--font-body); fill: var(--fg); font-size: 13px; }
+.flow .sm { font-size: 11px; fill: var(--muted); font-family: var(--font-mono); }
+.flow .box { fill: var(--code-bg); stroke: var(--line); }
+.flow .box.hl { fill: var(--accent-soft); stroke: var(--accent); }
+.flow .arr { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.flow #ah path { fill: var(--muted); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.card { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px 16px; min-width: 0; }
+.card h4 { margin: 0 0 6px; font-family: var(--font-display); font-size: 15px; }
+.card p { font-size: 14px; color: var(--muted); margin: 0; }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 28px 64px; }
+  nav.toc { position: static; max-height: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px; }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="shell">
+<nav class="toc" aria-label="Índice">
+  <div class="brand">Shield<span>Sync</span></div>
+  <div class="sub">origin-shield-sync · v1</div>
+  <ol>
+    <li><a href="#visao">Visão geral</a></li>
+    <li><a href="#como-funciona">Como funciona</a></li>
+    <li><a href="#inicio">Primeiro uso</a></li>
+    <li><a href="#painel">Painel web</a></li>
+    <li><a href="#api">API HTTP</a></li>
+    <li><a href="#config">Configuração</a></li>
+    <li><a href="#nuvens">Por nuvem</a></li>
+    <li><a href="#distribuicao">Distribuição em grupos</a></li>
+    <li><a href="#agendamento">Agendamento (cron)</a></li>
+    <li><a href="#seguranca">Segurança</a></li>
+    <li><a href="#erros">Erros comuns</a></li>
+    <li><a href="#operacao">Deploy e operação</a></li>
+    <li><a href="#limites">Limites</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">Documentação · Azion Functions</div>
+  <h1>Shield Sync</h1>
+  <p class="lede">Mantém os firewalls das suas origens na AWS, Azure, Google Cloud e OCI liberando exatamente os IPs da Network List <strong>Azion Origin Shield</strong>. Sem SDKs, rodando como uma Function na Azion.</p>
+  <div class="facts">
+    <span class="chip"><b>URL</b> shieldsync.azion.app</span>
+    <span class="chip"><b>Network List</b> 187</span>
+    <span class="chip"><b>Function</b> 84627</span>
+    <span class="chip"><b>Repo</b> BrunoAzionGit/origin-shield-sync</span>
+  </div>
+</header>
+
+<section id="visao">
+  <h2>Visão geral</h2>
+  <p>Quem usa o Origin Shield da Azion costuma fechar a origem para aceitar tráfego só dos IPs da Azion. Essa lista muda de tempos em tempos: a Azion avisa por e-mail e dá 7 dias para atualizar. Fazer isso à mão em vários Security Groups e NSGs é lento e propenso a erro.</p>
+  <p>O Shield Sync lê a lista oficial e ajusta cada firewall para ficar igual a ela: adiciona os CIDRs novos, remove os que saíram e não toca em nenhuma outra regra.</p>
+  <div class="grid2">
+    <div class="card"><h4>AWS · Security Groups</h4><p>Uma regra por CIDR e porta, distribuída em lotes entre vários SGs.</p></div>
+    <div class="card"><h4>Azure · NSG</h4><p>Uma regra com a lista inteira em <code>sourceAddressPrefixes</code>.</p></div>
+    <div class="card"><h4>Google Cloud · VPC firewall</h4><p>Uma regra com a lista inteira em <code>sourceRanges</code>.</p></div>
+    <div class="card"><h4>OCI · Network Security Groups</h4><p>Uma regra por CIDR e porta, distribuída em lotes entre vários NSGs.</p></div>
+  </div>
+  <p>Cada nuvem é opcional. Só roda a nuvem cujas credenciais e alvos estiverem preenchidos.</p>
+</section>
+
+<section id="como-funciona">
+  <h2>Como funciona</h2>
+  <div class="flow" role="img" aria-label="Fluxo: gatilho chama a Function, que lê a Network List da Azion e atualiza AWS, Azure, GCP e OCI em paralelo">
+    <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="box" x="10" y="40" width="150" height="58" rx="8"/>
+      <text x="85" y="65" text-anchor="middle">Painel ou cron</text>
+      <text class="sm" x="85" y="84" text-anchor="middle">POST /plan · /sync</text>
+      <rect class="box hl" x="230" y="20" width="190" height="98" rx="8"/>
+      <text x="325" y="50" text-anchor="middle" font-weight="600">Azion Function</text>
+      <text class="sm" x="325" y="70" text-anchor="middle">valida SYNC_TOKEN</text>
+      <text class="sm" x="325" y="86" text-anchor="middle">monta o plano (diff)</text>
+      <text class="sm" x="325" y="102" text-anchor="middle">aplica se /sync</text>
+      <rect class="box" x="230" y="176" width="190" height="58" rx="8"/>
+      <text x="325" y="201" text-anchor="middle">API Azion</text>
+      <text class="sm" x="325" y="220" text-anchor="middle">network_lists/187</text>
+      <path class="arr" d="M160 69 L226 69"/>
+      <path class="arr" d="M325 118 L325 172"/>
+      <rect class="box" x="520" y="10" width="230" height="50" rx="8"/><text x="635" y="40" text-anchor="middle">AWS · EC2 SigV4</text>
+      <rect class="box" x="520" y="72" width="230" height="50" rx="8"/><text x="635" y="102" text-anchor="middle">Azure · ARM OAuth</text>
+      <rect class="box" x="520" y="134" width="230" height="50" rx="8"/><text x="635" y="164" text-anchor="middle">GCP · JWT RS256</text>
+      <rect class="box" x="520" y="196" width="230" height="50" rx="8"/><text x="635" y="226" text-anchor="middle">OCI · HTTP Signature</text>
+      <path class="arr" d="M420 55 C470 55 470 35 516 35"/>
+      <path class="arr" d="M420 75 C470 75 470 97 516 97"/>
+      <path class="arr" d="M420 90 C470 90 470 159 516 159"/>
+      <path class="arr" d="M420 105 C470 105 470 221 516 221"/>
+    </svg>
+  </div>
+  <p>Cada execução segue os passos abaixo:</p>
+  <ol class="steps">
+    <li><strong>Autentica a chamada.</strong> O header <code>Authorization: Bearer &lt;SYNC_TOKEN&gt;</code> é comparado em tempo constante. Sem token válido, a resposta é 401 e nada mais é lido.</li>
+    <li><strong>Monta a configuração.</strong> Cada chave vem, nesta ordem, do corpo do POST (painel), dos args da Function Instance ou das Environment Variables da Azion.</li>
+    <li><strong>Lê a Network List.</strong> Busca <code>items_values</code> da lista 187, normaliza IPv4 e IPv6 e aborta se vierem menos CIDRs que <code>MIN_EXPECTED_CIDRS</code>. Isso protege contra apagar o allowlist se a API devolver uma lista vazia.</li>
+    <li><strong>Lê o estado de cada nuvem.</strong> Lista as regras atuais e identifica as gerenciadas pelo marcador na descrição (AWS/OCI) ou pelo nome da regra (Azure/GCP).</li>
+    <li><strong>Calcula o plano.</strong> Compara a lista com o estado atual e define o que entra e o que sai em cada grupo ou regra.</li>
+    <li><strong>Aplica (só em <code>/sync</code>).</strong> Remove antes de adicionar. As nuvens rodam em paralelo e uma falha numa nuvem não interrompe as outras.</li>
+    <li><strong>Devolve o relatório.</strong> JSON com contagens, CIDRs adicionados e removidos por grupo e o status de cada nuvem. Nenhuma credencial aparece no relatório.</li>
+  </ol>
+  <p>Não há SDK de nenhum provedor. Todas as assinaturas (SigV4, JWT RS256, HTTP Signature RSA-SHA256) são feitas com WebCrypto, e o bundle tem cerca de 38 KiB.</p>
+</section>
+
+<section id="inicio">
+  <h2>Primeiro uso, em 5 minutos</h2>
+  <ol class="steps">
+    <li><strong>Abra o painel</strong> em <a href="https://shieldsync.azion.app/" target="_blank" rel="noopener">https://shieldsync.azion.app/</a> e informe o <code>SYNC_TOKEN</code>. Peça o token a quem administra a Function.</li>
+    <li><strong>Preencha a seção Azion</strong> com um Personal Token que tenha leitura de Network Lists.</li>
+    <li><strong>Preencha só as nuvens que vai usar.</strong> Para cada uma, informe credenciais e alvos (SGs, NSG, regra). Você também pode clicar em <em>Carregar .env</em> para preencher a partir de um arquivo local.</li>
+    <li><strong>Clique em Ver plano.</strong> É um dry run: mostra o que mudaria em cada nuvem sem alterar nada.</li>
+    <li><strong>Revise e clique em Aplicar.</strong> Rode <em>Ver plano</em> de novo em seguida. O resultado esperado é <span class="pill mut">noop</span> em todas as nuvens.</li>
+  </ol>
+  <div class="note key"><strong>Comece pelo plano</strong><p>Use <em>Ver plano</em> (ou <code>/plan</code>) sempre que mudar a configuração. Ele valida credenciais, permissões e capacidade sem tocar em nada.</p></div>
+</section>
+
+<section id="painel">
+  <h2>Painel web</h2>
+  <p>A raiz do domínio (<code>GET /</code>) serve um painel com um formulário gerado a partir de todas as variáveis aceitas, agrupadas por nuvem.</p>
+  <ul>
+    <li><strong>Ver plano</strong> chama <code>POST /plan</code>. <strong>Aplicar</strong> chama <code>POST /sync</code>. O relatório aparece em tabelas por nuvem.</li>
+    <li><strong>Campos vazios</strong> usam o valor do servidor (args ou Environment Variables). Assim, quem só tem o <code>SYNC_TOKEN</code> pode rodar uma configuração já guardada na Azion.</li>
+    <li><strong>Campos marcados como segredo</strong> ficam só na memória da aba. Não são gravados no navegador nem no servidor.</li>
+    <li><strong>Lembrar os campos que não são segredo</strong> guarda região, SGs, portas etc. no navegador atual.</li>
+    <li><strong>Carregar .env</strong> lê o arquivo no próprio navegador. Nada é enviado até você clicar num dos botões.</li>
+  </ul>
+  <p>Os campos preenchidos vão no corpo da requisição neste formato:</p>
+  <div class="code"><span class="lang">json</span><pre><code>{ "config": { "AWS_REGION": "sa-east-1", "AWS_SECURITY_GROUP_IDS": "sg-aaa,sg-bbb" } }</code></pre></div>
+</section>
+
+<section id="api">
+  <h2>API HTTP</h2>
+  <p>Base: <code>https://shieldsync.azion.app</code></p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rota</th><th>Auth</th><th>O que faz</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /</code></td><td>não</td><td>Painel web (a página pede o token)</td></tr>
+      <tr><td><code>GET /health</code></td><td>não</td><td>Responde <code>{"ok":true}</code> sem chamar nenhum provedor</td></tr>
+      <tr><td><code>GET|POST /plan</code></td><td>Bearer</td><td>Dry run: lê tudo e devolve o que mudaria</td></tr>
+      <tr><td><code>POST /sync</code></td><td>Bearer</td><td>Aplica as mudanças. Com <code>?dryRun=1</code>, equivale a <code>/plan</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>/plan</code> e <code>/sync</code> aceitam <code>?only=aws,azure,gcp,oci</code> para rodar só algumas nuvens.</p>
+  <h3>Exemplos</h3>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>curl -s https://shieldsync.azion.app/health
+
+# plano de todas as nuvens configuradas no servidor
+curl -s -H "Authorization: Bearer $SYNC_TOKEN" https://shieldsync.azion.app/plan
+
+# aplica só na AWS
+curl -s -X POST -H "Authorization: Bearer $SYNC_TOKEN" "https://shieldsync.azion.app/sync?only=aws"
+
+# plano enviando a configuração no corpo
+curl -s -X POST -H "Authorization: Bearer $SYNC_TOKEN" -H "Content-Type: application/json" \
+  -d '{"config":{"AWS_REGION":"sa-east-1","AWS_SECURITY_GROUP_IDS":"sg-aaa,sg-bbb"}}' \
+  https://shieldsync.azion.app/plan</code></pre></div>
+  <h3>Respostas</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>HTTP</th><th>Quando</th></tr></thead>
+    <tbody>
+      <tr><td><code>200</code></td><td>Nenhuma nuvem falhou</td></tr>
+      <tr><td><code>400</code></td><td>Corpo não é JSON, tem chave fora da lista permitida ou <code>only</code> com provedor desconhecido</td></tr>
+      <tr><td><code>401</code></td><td>Token ausente ou errado</td></tr>
+      <tr><td><code>404</code></td><td>Rota ou método inexistente</td></tr>
+      <tr><td><code>413</code></td><td>Corpo maior que 64 KB</td></tr>
+      <tr><td><code>500</code></td><td><code>SYNC_TOKEN</code> não definido no servidor, ou configuração inválida (falta uma variável obrigatória)</td></tr>
+      <tr><td><code>502</code></td><td>Pelo menos uma nuvem retornou erro, ou a leitura da Network List falhou</td></tr>
+    </tbody>
+  </table></div>
+  <p>No relatório, cada nuvem tem um destes status:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Status</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ok">ok</span></td><td>Havia mudanças. Elas foram aplicadas (em <code>/sync</code>) ou estão listadas (em <code>/plan</code>), conforme <code>applied</code>.</td></tr>
+      <tr><td><span class="pill mut">noop</span></td><td>Já está igual à Network List</td></tr>
+      <tr><td><span class="pill err">error</span></td><td>Falhou. O campo <code>error</code> diz o motivo, e nada foi alterado nessa nuvem se o erro veio do plano.</td></tr>
+      <tr><td><span class="pill mut">skipped</span></td><td>Não configurada, ou fora do filtro <code>only</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="config">
+  <h2>Configuração</h2>
+  <p>Cada chave é procurada nesta ordem, e a primeira encontrada vale:</p>
+  <ol>
+    <li><strong>Corpo do POST</strong> (painel ou <code>{"config":{…}}</code>). Só para as chaves permitidas.</li>
+    <li><strong>Args da Function Instance</strong>. Aceitam listas e números, por exemplo <code>"AWS_PORTS": [80, 443]</code>.</li>
+    <li><strong>Environment Variables</strong> da conta Azion.</li>
+  </ol>
+  <div class="note"><strong>Onde guardar cada coisa</strong>
+    <p><strong>Args da instância:</strong> o que identifica o alvo, como região, SGs, portas, resource group e NSG. Os args ficam visíveis para quem acessa a Application.</p>
+    <p><strong>Environment Variables secret:</strong> tokens, chaves e segredos, como <code>AZION_TOKEN</code>, <code>SYNC_TOKEN</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AZURE_CLIENT_SECRET</code>, <code>GCP_SERVICE_ACCOUNT_JSON</code> e <code>OCI_PRIVATE_KEY</code>.</p>
+  </div>
+  <p><code>SYNC_TOKEN</code> e <code>AZION_API_BASE</code> nunca são aceitos pelo corpo: só o servidor define quem pode chamar e para onde o token da Azion é enviado.</p>
+  <h3>Azion e proteção</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td><code>SYNC_TOKEN</code> *</td><td></td><td>Segredo exigido em <code>/plan</code> e <code>/sync</code>. Gere com <code>openssl rand -hex 32</code>.</td></tr>
+      <tr><td><code>AZION_TOKEN</code> *</td><td></td><td>Personal Token com leitura de Network Lists</td></tr>
+      <tr><td><code>AZION_NETWORK_LIST_ID</code></td><td><code>187</code></td><td>Lista Origin Shield</td></tr>
+      <tr><td><code>MIN_EXPECTED_CIDRS</code></td><td><code>1</code></td><td>Aborta antes de qualquer alteração se a lista vier menor. Use cerca de 80% do tamanho real.</td></tr>
+      <tr><td><code>AZION_API_BASE</code></td><td><code>https://api.azionapi.net</code></td><td>Só pelo servidor</td></tr>
+    </tbody>
+  </table></div>
+  <p>* obrigatória.</p>
+</section>
+
+<section id="nuvens">
+  <h2>Configuração por nuvem</h2>
+  <p>Uma nuvem só roda quando todas as variáveis obrigatórias dela estão definidas. Se só parte estiver, a execução falha e lista o que falta.</p>
+
+  <h3>AWS · Security Groups</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td><code>AWS_ACCESS_KEY_ID</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AWS_SECRET_ACCESS_KEY</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AWS_SESSION_TOKEN</code></td><td></td><td>Só para credenciais temporárias</td></tr>
+      <tr><td><code>AWS_REGION</code> *</td><td></td><td>Ex.: <code>sa-east-1</code></td></tr>
+      <tr><td><code>AWS_SECURITY_GROUP_IDS</code> *</td><td></td><td><code>sg-aaa,sg-bbb,…</code>. A ordem define a ordem de preenchimento.</td></tr>
+      <tr><td><code>AWS_PORTS</code></td><td><code>443</code></td><td><code>80,443</code> ou faixas <code>8000-8010</code></td></tr>
+      <tr><td><code>AWS_PROTOCOL</code></td><td><code>tcp</code></td><td><code>tcp</code> ou <code>udp</code></td></tr>
+      <tr><td><code>AWS_BATCH_SIZE</code></td><td><code>50</code></td><td>Máximo de CIDRs por SG, por família</td></tr>
+      <tr><td><code>AWS_MAX_RULES_PER_SG</code></td><td><code>60</code></td><td>Cota de regras de entrada por SG da conta</td></tr>
+      <tr><td><code>AWS_RULE_DESCRIPTION</code></td><td><code>azion-origin-shield</code></td><td>Marcador das regras gerenciadas</td></tr>
+    </tbody>
+  </table></div>
+  <p>Política IAM mínima:</p>
+  <div class="code"><span class="lang">json</span><button class="copy" type="button">copiar</button><pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules"], "Resource": "*" },
+    {
+      "Effect": "Allow",
+      "Action": ["ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress"],
+      "Resource": "arn:aws:ec2:&lt;região&gt;:&lt;conta&gt;:security-group/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/azion-origin-shield": "managed" } }
+    }
+  ]
+}</code></pre></div>
+  <p>A <code>Condition</code> é opcional. Com ela, a chave só altera SGs que tenham a tag <code>azion-origin-shield=managed</code>.</p>
+
+  <h3>Azure · NSG</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td><code>AZURE_TENANT_ID</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AZURE_CLIENT_ID</code> *</td><td></td><td>App registration (service principal)</td></tr>
+      <tr><td><code>AZURE_CLIENT_SECRET</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AZURE_SUBSCRIPTION_ID</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AZURE_RESOURCE_GROUP</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AZURE_NSG_NAME</code> *</td><td></td><td></td></tr>
+      <tr><td><code>AZURE_RULE_NAME</code></td><td><code>allow-azion-origin-shield</code></td><td>Criada se não existir</td></tr>
+      <tr><td><code>AZURE_RULE_PRIORITY</code></td><td><code>200</code></td><td>Só ao criar a regra</td></tr>
+      <tr><td><code>AZURE_PORTS</code></td><td><code>443</code></td><td>Só ao criar a regra</td></tr>
+      <tr><td><code>AZURE_IPV6_MODE</code></td><td><code>separate</code></td><td><code>separate</code>: IPv6 vai para <code>&lt;nome&gt;-ipv6</code> (prioridade + 1). <code>same</code>: uma regra só. <code>skip</code>: ignora IPv6.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Permissão: o papel <em>Network Contributor</em> restrito ao NSG atende, ou um papel customizado com leitura do NSG e leitura e escrita de <code>securityRules</code>.</p>
+
+  <h3>Google Cloud · VPC firewall rule</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td><code>GCP_SERVICE_ACCOUNT_JSON</code> *</td><td></td><td>Conteúdo da chave JSON da service account</td></tr>
+      <tr><td><code>GCP_PROJECT_ID</code></td><td><code>project_id</code> da chave</td><td></td></tr>
+      <tr><td><code>GCP_FIREWALL_RULE</code></td><td><code>allow-azion-origin-shield</code></td><td>Criada se não existir. Até 58 caracteres.</td></tr>
+      <tr><td><code>GCP_NETWORK</code></td><td><code>default</code></td><td>Só ao criar. Aceita VPC compartilhada (<code>projects/…/global/networks/…</code>).</td></tr>
+      <tr><td><code>GCP_PRIORITY</code></td><td><code>1000</code></td><td>Só ao criar</td></tr>
+      <tr><td><code>GCP_PORTS</code> / <code>GCP_PROTOCOL</code></td><td><code>443</code> / <code>tcp</code></td><td>Só ao criar</td></tr>
+      <tr><td><code>GCP_TARGET_TAGS</code></td><td></td><td>Só ao criar. Vazio = todas as instâncias da rede.</td></tr>
+      <tr><td><code>GCP_IPV6_MODE</code></td><td><code>separate</code></td><td>Igual a <code>AZURE_IPV6_MODE</code></td></tr>
+      <tr><td><code>GCP_MAX_RANGES_PER_RULE</code></td><td><code>5000</code></td><td>Trava de tamanho por regra</td></tr>
+    </tbody>
+  </table></div>
+  <p>Numa regra que já existe, só os <code>sourceRanges</code> são trocados. Rede, portas, prioridade e tags ficam como estão. Permissão: o papel <code>roles/compute.securityAdmin</code> atende, e o mínimo é <code>compute.firewalls.get/create/update</code> mais <code>compute.networks.updatePolicy</code>.</p>
+
+  <h3>OCI · Network Security Groups</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td><code>OCI_TENANCY_OCID</code> *</td><td></td><td></td></tr>
+      <tr><td><code>OCI_USER_OCID</code> *</td><td></td><td>Usuário dono da API key</td></tr>
+      <tr><td><code>OCI_FINGERPRINT</code> *</td><td></td><td><code>aa:bb:…</code></td></tr>
+      <tr><td><code>OCI_PRIVATE_KEY</code> *</td><td></td><td>PEM sem senha, PKCS#8 ou PKCS#1</td></tr>
+      <tr><td><code>OCI_REGION</code> *</td><td></td><td>Ex.: <code>sa-saopaulo-1</code></td></tr>
+      <tr><td><code>OCI_NSG_IDS</code> *</td><td></td><td>OCIDs separados por vírgula</td></tr>
+      <tr><td><code>OCI_PORTS</code> / <code>OCI_PROTOCOL</code></td><td><code>443</code> / <code>tcp</code></td><td></td></tr>
+      <tr><td><code>OCI_BATCH_SIZE</code></td><td><code>50</code></td><td>Máximo de CIDRs por NSG</td></tr>
+      <tr><td><code>OCI_MAX_RULES_PER_NSG</code></td><td><code>120</code></td><td>Cota por NSG, somando entrada e saída</td></tr>
+      <tr><td><code>OCI_RULE_DESCRIPTION</code></td><td><code>azion-origin-shield</code></td><td>Marcador das regras gerenciadas</td></tr>
+    </tbody>
+  </table></div>
+  <div class="code"><span class="lang">policy</span><pre><code>Allow group origin-shield-sync to manage network-security-groups in compartment &lt;compartimento&gt;</code></pre></div>
+</section>
+
+<section id="distribuicao">
+  <h2>Distribuição em grupos (AWS e OCI)</h2>
+  <p>AWS e OCI limitam o número de regras por grupo, então a lista é dividida entre vários SGs ou NSGs associados aos mesmos recursos.</p>
+  <ul>
+    <li><strong>Só regras marcadas.</strong> O Shield Sync só cria e remove regras de entrada cuja descrição é o marcador. Regras de SSH, ALB ou saída ficam intactas, mas ocupam espaço na cota.</li>
+    <li><strong>Capacidade por grupo:</strong> <code>min(lote, ⌊(cota − regras não gerenciadas) ÷ nº de portas⌋)</code>. Na AWS, a cota vale separadamente para IPv4 e IPv6. Na OCI, é uma só por NSG.</li>
+    <li><strong>Alocação estável.</strong> Um CIDR que já está num grupo continua nele. Só os novos são distribuídos, nos grupos com espaço. Assim cada execução mexe apenas no que mudou na lista.</li>
+    <li><strong>Tudo ou nada.</strong> Se a lista não cabe na capacidade somada dos grupos, o plano dá erro e nada é alterado naquela nuvem.</li>
+  </ul>
+  <div class="note"><strong>Exemplo de cálculo</strong>
+    <p>Com 3 SGs, lote 50, cota 60 e 1 porta, a capacidade é 3 × 50 = 150 CIDRs IPv4. Com as portas <code>80,443</code>, cada CIDR gera 2 regras: a capacidade cai para 3 × 30 = 90.</p>
+  </div>
+  <p><strong>Os grupos precisam estar todos associados aos mesmos recursos</strong> (ENI, load balancer, VNIC), porque cada grupo carrega só uma parte da lista. O padrão é até 5 SGs por ENI e 5 NSGs por VNIC.</p>
+</section>
+
+<section id="agendamento">
+  <h2>Agendamento (cron)</h2>
+  <p>As Functions da Azion rodam a partir de uma requisição HTTP e não têm gatilho de cron próprio. O agendamento é feito por algo externo que chama <code>POST /sync</code>. A lista muda raramente e a Azion dá 7 dias de aviso, então rodar a cada hora é suficiente.</p>
+  <div class="note warn"><strong>Antes de agendar</strong>
+    <p>Execuções agendadas não passam pelo painel, então credenciais e alvos precisam estar no servidor (Environment Variables secret e/ou args). Rode um <code>/plan</code> manual antes e confirme que não há erro de capacidade.</p>
+  </div>
+  <p>Para cadastrar as variáveis a partir do <code>.env</code>, sem exibir os valores (o mesmo comando vale para cada chave):</p>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>node --env-file=.env -e 'process.stdout.write(JSON.stringify({key:"AWS_SECRET_ACCESS_KEY",value:process.env.AWS_SECRET_ACCESS_KEY,secret:true}))' \
+  | azion create variables --file -</code></pre></div>
+
+  <h3>Opção A · QStash (recomendado)</h3>
+  <p>É um agendador gerenciado, com retentativa automática quando a Function responde 502. O header <code>Upstash-Forward-Authorization</code> repassa o token para a Function.</p>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>curl -X POST "https://qstash.upstash.io/v2/schedules/https://shieldsync.azion.app/sync" \
+  -H "Authorization: Bearer $QSTASH_TOKEN" \
+  -H "Upstash-Cron: 17 * * * *" \
+  -H "Upstash-Method: POST" \
+  -H "Upstash-Forward-Authorization: Bearer $SYNC_TOKEN"</code></pre></div>
+
+  <h3>Opção B · GitHub Actions</h3>
+  <p>Crie <code>.github/workflows/sync-cron.yml</code> no repositório e cadastre o secret <code>SYNC_TOKEN</code>. O horário é em UTC e pode atrasar alguns minutos.</p>
+  <div class="code"><span class="lang">yaml</span><button class="copy" type="button">copiar</button><pre><code>name: shieldsync cron
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch: {}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${{ secrets.SYNC_TOKEN }}" \
+            https://shieldsync.azion.app/sync</code></pre></div>
+
+  <h3>Opção C · crontab de um servidor</h3>
+  <div class="code"><span class="lang">cron</span><button class="copy" type="button">copiar</button><pre><code>17 * * * * curl -fsS -X POST -H "Authorization: Bearer SEU_SYNC_TOKEN" https://shieldsync.azion.app/sync &gt;&gt; /var/log/shieldsync.log 2&gt;&amp;1</code></pre></div>
+  <p>Para separar por nuvem, crie um agendamento por provedor com <code>?only=aws</code>, <code>?only=azure</code> etc. Evite duas execuções ao mesmo tempo na mesma nuvem: a segunda recebe erro de regra duplicada, sem corromper nada, e a próxima execução converge.</p>
+</section>
+
+<section id="seguranca">
+  <h2>Segurança</h2>
+  <ul>
+    <li><strong>Token antes de tudo.</strong> <code>/plan</code> e <code>/sync</code> exigem <code>SYNC_TOKEN</code>, verificado antes de ler o corpo ou a configuração. Quem não tem o token não descobre nada sobre a configuração.</li>
+    <li><strong>Allowlist de chaves.</strong> O corpo só aceita as chaves de configuração conhecidas, com limite de 64 KB. O <code>token_uri</code> da chave do GCP é ignorado: o JWT vai sempre para <code>oauth2.googleapis.com</code>.</li>
+    <li><strong>Sem persistência de segredos.</strong> Segredos enviados pelo painel são usados só naquela requisição e não aparecem no relatório nem nos logs.</li>
+    <li><strong>Permissões mínimas.</strong> Use as políticas IAM descritas acima, de preferência restritas por tag ou compartimento.</li>
+    <li><strong>Trava contra lista vazia.</strong> Ajuste <code>MIN_EXPECTED_CIDRS</code> para perto do tamanho real da lista.</li>
+    <li><strong>Rotação.</strong> Troque o <code>SYNC_TOKEN</code> e as chaves das nuvens se forem expostos. Basta atualizar a Environment Variable, sem novo deploy.</li>
+  </ul>
+</section>
+
+<section id="erros">
+  <h2>Erros comuns</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Mensagem</th><th>Causa e solução</th></tr></thead>
+    <tbody>
+      <tr><td><code>401 Não autorizado</code></td><td>Token errado ou ausente. Confira o <code>SYNC_TOKEN</code> e o formato <code>Bearer &lt;token&gt;</code>.</td></tr>
+      <tr><td><code>Defina SYNC_TOKEN…</code></td><td>A variável não existe no servidor. Cadastre-a como secret e aguarde cerca de 1 minuto.</td></tr>
+      <tr><td><code>Configuração inválida: Defina AZION_TOKEN</code></td><td>Falta o token da Azion. Preencha no painel ou cadastre a variável.</td></tr>
+      <tr><td><code>Configuração inválida: … faltam …</code></td><td>Uma nuvem está parcialmente configurada. Complete ou limpe as variáveis dela.</td></tr>
+      <tr><td><code>Capacidade insuficiente: N CIDR(s) sem grupo</code></td><td>Os grupos não comportam a lista. Adicione um SG ou NSG, aumente o lote (até a cota), peça aumento de cota e ajuste <code>AWS_MAX_RULES_PER_SG</code>, ou reduza o número de portas.</td></tr>
+      <tr><td>Lista com menos CIDRs que o mínimo</td><td>A API da Azion devolveu menos que <code>MIN_EXPECTED_CIDRS</code>. Nada foi alterado. Verifique a lista e o token.</td></tr>
+      <tr><td><code>UnauthorizedOperation</code>, <code>AuthorizationFailed</code>, <code>403</code></td><td>A credencial não tem a permissão necessária. Veja as políticas por nuvem.</td></tr>
+      <tr><td><code>InvalidPermission.Duplicate</code></td><td>Duas execuções simultâneas. Inofensivo: a próxima execução converge.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="operacao">
+  <h2>Deploy e operação</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Recurso</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Domínio</td><td><code>https://shieldsync.azion.app</code></td></tr>
+      <tr><td>Domínio do Workload</td><td><code>https://ycxubk5m1lm.map.azionedge.net</code></td></tr>
+      <tr><td>Application</td><td><code>1793040635</code></td></tr>
+      <tr><td>Function / instância</td><td><code>84627</code> / <code>57775</code></td></tr>
+      <tr><td>Workload</td><td><code>1793049499</code></td></tr>
+      <tr><td>Repositório</td><td><a href="https://github.com/BrunoAzionGit/origin-shield-sync" target="_blank" rel="noopener">BrunoAzionGit/origin-shield-sync</a> (privado)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Publicar uma nova versão</h3>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>npm install
+npm run typecheck &amp;&amp; npm test
+azion deploy --local</code></pre></div>
+  <p>O workflow <code>.github/workflows/azion-deploy.yml</code> faz o mesmo pela aba Actions do GitHub e precisa do secret <code>AZION_PERSONAL_TOKEN</code>.</p>
+  <h3>Logs</h3>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>azion logs cells --function-id 84627 --tail</code></pre></div>
+  <h3>Rodar localmente</h3>
+  <p>Requer Node 22.18 ou mais recente. O modo demo simula a Azion e as quatro nuvens, sem nenhuma credencial:</p>
+  <div class="code"><span class="lang">bash</span><button class="copy" type="button">copiar</button><pre><code>npm run dev:demo   # http://localhost:8788, token "demo"
+npm run dev        # APIs reais, variáveis do .env
+npm run plan       # dry run pela linha de comando
+npm run sync       # aplica pela linha de comando</code></pre></div>
+</section>
+
+<section id="limites">
+  <h2>Limites a conhecer</h2>
+  <ul>
+    <li><strong>AWS:</strong> 60 regras de entrada por SG (por família) e 5 SGs por ENI, por padrão. Ambos podem ser aumentados via Service Quotas.</li>
+    <li><strong>Azure:</strong> até 4000 prefixos por regra. IPv4 e IPv6 não se misturam numa regra. A gravação é assíncrona e o relatório traz o <code>provisioningState</code>.</li>
+    <li><strong>GCP:</strong> IPv4 e IPv6 em regras separadas. A gravação é assíncrona e o relatório traz o status da operação.</li>
+    <li><strong>OCI:</strong> 120 regras por NSG (entrada + saída) e 5 NSGs por VNIC, por padrão. As alterações são enviadas em lotes de 25.</li>
+    <li><strong>API v3 da Azion:</strong> a leitura usa <code>api.azionapi.net</code>, que será descontinuada. Ao migrar para a v4, ajuste <code>AZION_API_BASE</code> e o parser em <code>src/azion.ts</code>.</li>
+  </ul>
+</section>
+
+<footer>Shield Sync · origin-shield-sync · Atualizado em outubro de 2026</footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var code = btn.parentElement.querySelector('code');
+    var done = function (msg) { btn.textContent = msg; setTimeout(function () { btn.textContent = 'copiar'; }, 1500); };
+    var fallback = function () {
+      var r = document.createRange(); r.selectNodeContents(code);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      done('selecionado');
+    };
+    try {
+      navigator.clipboard.writeText(code.innerText).then(function () { done('copiado'); }, fallback);
+    } catch (e) { fallback(); }
+  });
+});
+</script>

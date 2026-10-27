@@ -1,5 +1,7 @@
 # origin-shield-sync
 
+> Em produção em **https://shieldsync.azion.app**. Guia completo de uso: [`docs/shieldsync-docs.html`](docs/shieldsync-docs.html).
+
 Azion Function que mantém o allowlist das origens na AWS, Azure, Google Cloud e OCI alinhado com a Network List **Azion Origin Shield** (ID 187):
 
 1. **Azion:** lê `GET https://api.azionapi.net/network_lists/187` e extrai `items_values` (IPv4 e IPv6).
@@ -251,7 +253,7 @@ curl -s -X POST -H "Authorization: Bearer $SYNC_TOKEN" http://localhost:8788/syn
 
    A CLI grava os IDs criados em `azion/`.
 
-   Deploy atual: **https://ycxubk5m1lm.map.azionedge.net** (Application `1793040635`, Function `84627`, Workload `1793049499`).
+   Deploy atual: **https://shieldsync.azion.app** (domínio personalizado; domínio do Workload: https://ycxubk5m1lm.map.azionedge.net) (Application `1793040635`, Function `84627`, Workload `1793049499`).
 
    Para ver erros da Function em produção, consulte o console dela:
 
