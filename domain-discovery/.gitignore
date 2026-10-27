@@ -1,7 +1,0 @@
-node_modules/
-.env
-#Paths added by Azion CLI
-.edge/
-.vulcan
-.open-next
-.env.deploy
