@@ -80,6 +80,14 @@ jobs:
         run: |
           azion build
 
+      # Antes da etapa 1: remove só a regra do proxy. O azion deploy ordena as regras usando só as do
+      # manifest, e a API recusa a ordenação se houver uma regra fora dele. A etapa 2 recria a regra.
+      - name: Soltar a regra do proxy
+        id: detach
+        env:
+          AZION_TOKEN: ${{ secrets.AZION_PERSONAL_TOKEN }}
+        run: npm run deploy:proxy:detach
+
       # Etapa 1: SPA com o preset react.
       - name: Azion Deploy (SPA)
         run: |
@@ -87,7 +95,9 @@ jobs:
 
       # Etapa 2: Function do proxy em /api/*. Sempre depois da etapa 1, que reconcilia a Application
       # com o manifest e pode desfazer a regra e a instância do proxy.
+      # Roda mesmo se a etapa 1 falhar, desde que o passo anterior tenha removido a regra: ela precisa voltar.
       - name: Deploy do proxy (/api/*)
+        if: ${{ !cancelled() && steps.detach.outcome == 'success' }}
         env:
           AZION_TOKEN: ${{ secrets.AZION_PERSONAL_TOKEN }}
         run: npm run deploy:proxy:apply

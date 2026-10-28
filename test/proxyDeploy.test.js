@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FUNCTION_NAME, INSTANCE_NAME, PROXY_RULE_NAME, deployProxy } from '../scripts/proxyDeploy.js';
+import { FUNCTION_NAME, INSTANCE_NAME, PROXY_RULE_NAME, deployProxy, detachProxyRule } from '../scripts/proxyDeploy.js';
 
 // Conta fictícia no estado deixado pela etapa 1 (preset react).
 function fakeAccount() {
@@ -55,6 +55,10 @@ function fakeAccount() {
       writes.push(['create_rule', body]);
       state.rules.push({ id: ++next, ...body });
     },
+    azion_delete_request_rule: async (appId, ruleId) => {
+      writes.push(['delete_rule', ruleId]);
+      state.rules = state.rules.filter((r) => r.id !== ruleId);
+    },
   };
   return { client, state, writes };
 }
@@ -101,5 +105,37 @@ describe('deployProxy', () => {
   it('falha com mensagem clara sem a etapa 1', async () => {
     const { client } = fakeAccount();
     await expect(deployProxy({ client, appId: 999, code: 'x' })).rejects.toThrow(/Rode a etapa 1/);
+  });
+});
+
+describe('detachProxyRule', () => {
+  it('remove só a regra do proxy e a etapa 2 recria', async () => {
+    const { client, state, writes } = fakeAccount();
+    await deployProxy({ client, appId: 10, code: 'v1', apply: true });
+    const instance = state.instances[0];
+    writes.length = 0;
+
+    await detachProxyRule({ client, appId: 10, apply: true });
+    expect(writes.map((w) => w[0])).toEqual(['delete_rule']);
+    expect(state.rules.map((r) => r.name)).not.toContain(PROXY_RULE_NAME);
+    expect(state.functions).toHaveLength(1);
+    expect(state.instances).toEqual([instance]);
+
+    writes.length = 0;
+    await deployProxy({ client, appId: 10, code: 'v2', apply: true });
+    expect(writes.map((w) => w[0])).toEqual(['update_function', 'create_rule']);
+    expect(state.rules.find((r) => r.name === PROXY_RULE_NAME).behaviors[0].attributes.value).toBe(instance.id);
+  });
+
+  it('simulação não remove; sem regra ou sem Application não faz nada', async () => {
+    const { client, writes } = fakeAccount();
+    await detachProxyRule({ client, appId: 10, apply: true });
+    await detachProxyRule({ client, appId: 999, apply: true });
+    await deployProxy({ client, appId: 10, code: 'v1', apply: true });
+    writes.length = 0;
+    const lines = [];
+    await detachProxyRule({ client, appId: 10, log: (l) => lines.push(l) });
+    expect(writes).toEqual([]);
+    expect(lines.join()).toMatch(/FARIA {2}remover a regra/);
   });
 });

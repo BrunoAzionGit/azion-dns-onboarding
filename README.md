@@ -48,7 +48,9 @@ npx vite --mode demo
 
 ## Deploy na Azion
 
-O deploy roda em duas etapas, as duas na mesma Application:
+O deploy roda em duas etapas, as duas na mesma Application, com um passo antes da primeira:
+
+0. **Soltar a regra do proxy:** `scripts/deploy-proxy.mjs --detach` remove só a regra `Proxy da API v4`. A Function e a instância ficam. O `azion deploy` ordena as regras da Application usando só as do manifest, e a API recusa a ordenação se houver uma regra fora dele (`When ordering you should provide the order for all rules.`). Entre este passo e a etapa 2, `/api/*` fica fora do ar, por cerca de um minuto. A SPA continua no ar.
 
 1. **SPA:** `azion deploy` com o preset `react`. Ele publica `dist/` no Storage e cria as regras de assets estáticos e o fallback para `index.html`.
 2. **Proxy:** `scripts/deploy-proxy.mjs` empacota `edge/proxy-function.js` e:
@@ -59,10 +61,11 @@ O deploy roda em duas etapas, as duas na mesma Application:
    Como a SPA e a API ficam no mesmo domínio, não há CORS.
 
 ```bash
+AZION_TOKEN=... npm run deploy:proxy:detach # passo 0: remove a regra do proxy
 npm run deploy:spa                         # etapa 1 (azion deploy --local)
 AZION_TOKEN=... npm run deploy:proxy       # etapa 2, simulação: só leituras
 AZION_TOKEN=... npm run deploy:proxy:apply # etapa 2, publica
-AZION_TOKEN=... npm run deploy             # as duas etapas em sequência
+AZION_TOKEN=... npm run deploy             # passo 0 e as duas etapas; a etapa 2 roda mesmo se a 1 falhar
 ```
 
 A etapa 2 é idempotente: numa nova execução, ela só atualiza o código da Function. Ela lê a Application de `azion/azion.json`, que a etapa 1 preenche, ou recebe `--app-id <id>`.
@@ -71,7 +74,7 @@ Rode sempre a etapa 2 depois da etapa 1. O `azion deploy` reconcilia a Applicati
 
 O manifest (`azion.config.mjs`) declara `functionsEnabled: true` na Application. Sem isso, um novo `azion deploy` tenta desligar o módulo Functions, que a instância do proxy usa, e falha com `Functions cannot be disabled as it is required by certain resources.`
 
-No GitHub Actions, o workflow `.github/workflows/azion-deploy.yml` é manual. Ele roda testes, a etapa 1 e a etapa 2 e usa o secret `AZION_PERSONAL_TOKEN`.
+No GitHub Actions, o workflow `.github/workflows/azion-deploy.yml` é manual. Ele roda testes, o passo 0, a etapa 1 e a etapa 2 e usa o secret `AZION_PERSONAL_TOKEN`. A etapa 2 roda mesmo se a etapa 1 falhar, para a regra do proxy sempre voltar.
 
 ## Pontos a validar com uma conta real
 

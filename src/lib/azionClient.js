@@ -94,6 +94,7 @@ export function createAzionClient(request) {
     azion_create_function_instance: (appId, body) => request('POST', `/workspace/applications/${appId}/functions`, body),
     azion_update_request_rule: (appId, ruleId, body) =>
       request('PATCH', `/workspace/applications/${appId}/request_rules/${ruleId}`, body),
+    azion_delete_request_rule: (appId, ruleId) => request('DELETE', `/workspace/applications/${appId}/request_rules/${ruleId}`),
     azion_create_dns_zone: (body) => request('POST', '/workspace/dns/zones', body),
     azion_create_dns_record: (zoneId, body) => request('POST', `/workspace/dns/zones/${zoneId}/records`, body),
     azion_create_connector: (body) => request('POST', '/workspace/connectors', body),

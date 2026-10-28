@@ -29,16 +29,42 @@ const cleanCriterion = ({ variable, conditional, operator, argument }) => ({
   ...(argument !== undefined ? { argument } : {}),
 });
 
+async function findApplication(client, appId, appName) {
+  let app = appId ? await client.azion_get_application(appId) : null;
+  if (!app && appName) app = (await client.azion_list_applications()).find((a) => a.name === appName);
+  if (!app) throw new Error(`Application ${appId || appName} não encontrada. Rode a etapa 1 (azion deploy) antes.`);
+  return app;
+}
+
+// Antes da etapa 1: tira a regra do proxy da Application. O azion deploy ordena as regras usando só as do
+// manifest, e a API recusa a ordenação se existir uma regra fora dele ("When ordering you should provide
+// the order for all rules"). A Function e a instância ficam; a etapa 2 recria a regra.
+// Na primeira publicação a Application ainda não existe e não há nada a fazer.
+export async function detachProxyRule({ client, appId, appName, apply = false, log = () => {} }) {
+  let app;
+  try {
+    app = await findApplication(client, appId, appName);
+  } catch {
+    log('OK       Application ainda não existe; nada a soltar');
+    return null;
+  }
+  const rule = (await client.azion_list_request_rules(app.id)).find((r) => r.name === PROXY_RULE_NAME);
+  if (!rule) {
+    log(`OK       regra "${PROXY_RULE_NAME}" não existe`);
+    return null;
+  }
+  log(`${apply ? 'APLICANDO' : 'FARIA'}  remover a regra "${PROXY_RULE_NAME}" (id=${rule.id}); /api/* fica fora do ar até a etapa 2`);
+  if (apply) await client.azion_delete_request_rule(app.id, rule.id);
+  return rule;
+}
+
 export async function deployProxy({ client, appId, appName, code, apply = false, log = () => {} }) {
   const act = async (message, fn) => {
     log(`${apply ? 'APLICANDO' : 'FARIA'}  ${message}`);
     return apply ? fn() : null;
   };
 
-  // Application da etapa 1
-  let app = appId ? await client.azion_get_application(appId) : null;
-  if (!app && appName) app = (await client.azion_list_applications()).find((a) => a.name === appName);
-  if (!app) throw new Error(`Application ${appId || appName} não encontrada. Rode a etapa 1 (azion deploy) antes.`);
+  const app = await findApplication(client, appId, appName);
   log(`OK       Application ${app.name} · id=${app.id}`);
 
   // 1. Function

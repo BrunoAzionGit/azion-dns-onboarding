@@ -12,7 +12,8 @@
     "deploy:spa": "azion deploy --local",
     "deploy:proxy": "node scripts/deploy-proxy.mjs",
     "deploy:proxy:apply": "node scripts/deploy-proxy.mjs --apply",
-    "deploy": "npm run deploy:spa && npm run deploy:proxy:apply"
+    "deploy:proxy:detach": "node scripts/deploy-proxy.mjs --detach --apply",
+    "deploy": "npm run deploy:proxy:detach && { npm run deploy:spa; s=$?; npm run deploy:proxy:apply && exit $s; }"
   },
   "dependencies": {
     "react": "18.3.1",
