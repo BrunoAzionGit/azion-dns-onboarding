@@ -31,7 +31,8 @@ export const DEFAULT_OPTIONS = {
     imageRegex: DEFAULT_IMAGE_REGEX,
     bypass: ['/api/*', '/admin/*'],
     gzip: true,
-    cookieMode: 'list', // none | list | all
+    forwardCookies: true, // envia Cookie à origem e devolve o Set-Cookie
+    cookieMode: 'list', // Cache Key: none | list | all
     cookies: ['session_id', 'cart_id'],
   },
   headers: {
@@ -174,6 +175,174 @@ function cacheSettingBody(name, ttl, cache) {
 
 export const ref = (stepId, field = 'id') => ({ $ref: stepId, field });
 
+// Passos 1 a 5 de cada origem: Connector, Application, Cache Settings e regras das duas fases.
+// Usado pelo wizard de DNS e pelo POC Deploy. Retorna os ids dos passos do Connector e da Application.
+// connector: { name, transport, httpPort, httpsPort, host } (host: '${host}', 'target' ou um valor fixo)
+// application: { name, debug }
+export function addDeliverySteps(add, { key, target, domain, connector, application, options = DEFAULT_OPTIONS }) {
+  const { cache, headers } = options;
+  // Planos antigos sem forwardCookies: o cookieMode decidia as duas coisas.
+  const forwardCookies = cache.forwardCookies ?? cache.cookieMode !== 'none';
+  const cid = `connector:${key}`;
+  const aid = `application:${key}`;
+
+  // 1. Connector
+  add({
+    id: cid,
+    kind: 'connector',
+    group: key,
+    tool: 'azion_create_connector',
+    label: `Connector ${connector.name}`,
+    lookup: { tool: 'azion_list_connectors', args: [], match: [{ name: connector.name }] },
+    args: [
+      {
+        name: connector.name,
+        type: 'http',
+        active: true,
+        attributes: {
+          addresses: [{ address: target, http_port: Number(connector.httpPort), https_port: Number(connector.httpsPort) }],
+          connection_options: {
+            transport_policy: connector.transport,
+            host: connector.host === 'target' ? target : connector.host || '${host}',
+            dns_resolution: 'both',
+          },
+        },
+      },
+    ],
+  });
+
+  // 2. Application
+  const vary = cacheVaryByCookies(cache);
+  add({
+    id: aid,
+    kind: 'application',
+    group: key,
+    tool: 'azion_create_application',
+    label: `Application ${application.name}`,
+    lookup: { tool: 'azion_list_applications', args: [], match: [{ name: application.name }] },
+    args: [
+      {
+        name: application.name,
+        active: true,
+        ...(application.debug ? { debug: true } : {}),
+        modules: {
+          cache: { enabled: true },
+          // Variar o cache por cookie exige o módulo Application Accelerator.
+          application_accelerator: { enabled: Boolean(vary) },
+        },
+      },
+    ],
+  });
+
+  // 3. Cache Settings
+  const cs = {
+    static: `cache:${key}:static`,
+    images: `cache:${key}:images`,
+    default: `cache:${key}:default`,
+  };
+  const addCache = (id, label, name, ttl) =>
+    add({
+      id,
+      kind: 'cache',
+      group: key,
+      tool: 'azion_create_cache_setting',
+      label,
+      lookup: { tool: 'azion_list_cache_settings', args: [ref(aid)], match: [{ name }] },
+      args: [ref(aid), cacheSettingBody(name, ttl, cache)],
+    });
+  addCache(cs.static, 'Cache estáticos', 'estaticos', cache.staticTtl);
+  addCache(cs.images, 'Cache imagens', 'imagens', cache.imageTtl);
+  addCache(cs.default, 'Cache padrão', 'padrao', cache.htmlTtl);
+
+  // 4. Rules Engine — Request phase
+  const reqRules = [];
+  if (headers.httpsRedirect) {
+    reqRules.push({
+      name: 'Redirect HTTP para HTTPS',
+      criteria: [[{ conditional: 'if', variable: VAR.scheme, operator: 'is_equal', argument: 'http' }]],
+      behaviors: [{ type: 'redirect_http_to_https' }],
+    });
+  }
+  reqRules.push({
+    name: 'Origem padrão',
+    criteria: [[always()]],
+    behaviors: [
+      { type: 'set_connector', attributes: { value: ref(cid) } },
+      { type: 'set_cache_policy', attributes: { value: ref(cs.default) } },
+      ...(forwardCookies ? [{ type: 'forward_cookies' }] : []),
+    ],
+  });
+  reqRules.push({
+    name: 'Cache estáticos',
+    criteria: [[{ conditional: 'if', variable: VAR.requestUri, operator: 'matches', argument: cache.staticRegex }]],
+    behaviors: [{ type: 'set_cache_policy', attributes: { value: ref(cs.static) } }],
+  });
+  reqRules.push({
+    name: 'Cache imagens',
+    criteria: [[{ conditional: 'if', variable: VAR.requestUri, operator: 'matches', argument: cache.imageRegex }]],
+    behaviors: [{ type: 'set_cache_policy', attributes: { value: ref(cs.images) } }],
+  });
+  // Até 10 critérios por grupo e 5 grupos por regra.
+  const bypass = cache.bypass.filter(Boolean);
+  for (let i = 0; i < bypass.length; i += 10) {
+    const chunk = bypass.slice(i, i + 10);
+    reqRules.push({
+      name: bypass.length > 10 ? `Bypass cache ${i / 10 + 1}` : 'Bypass cache',
+      criteria: [chunk.map((p, j) => bypassCriterion(p, j === 0 ? 'if' : 'or'))],
+      behaviors: [{ type: 'bypass_cache' }, ...(forwardCookies ? [{ type: 'forward_cookies' }] : [])],
+    });
+  }
+  reqRules.forEach((rule, i) =>
+    add({
+      id: `rule:${key}:req:${i}`,
+      kind: 'rule',
+      group: key,
+      tool: 'azion_create_request_rule',
+      label: `Regra: ${rule.name}`,
+      lookup: { tool: 'azion_list_request_rules', args: [ref(aid)], match: [{ name: rule.name }] },
+      args: [ref(aid), { active: true, ...rule }],
+    }),
+  );
+
+  // 5. Rules Engine — Response phase
+  const respRules = [];
+  if (cache.gzip) {
+    respRules.push({ name: 'Compressão Gzip', criteria: [[always()]], behaviors: [{ type: 'enable_gzip' }] });
+  }
+  const secure = headers.secure.filter((h) => h.enabled && h.name.trim());
+  for (let i = 0; i < secure.length; i += 10) {
+    respRules.push({
+      name: 'Secure headers',
+      criteria: [[always()]],
+      behaviors: secure.slice(i, i + 10).map((h) => ({
+        type: 'add_response_header',
+        attributes: { value: `${h.name.trim()}: ${h.value.replaceAll('${domain}', domain)}` },
+      })),
+    });
+  }
+  const filters = headers.filter.filter((h) => h.enabled && h.name.trim());
+  if (filters.length) {
+    respRules.push({
+      name: 'Filtrar headers da origem',
+      criteria: [[always()]],
+      behaviors: filters.map((h) => ({ type: 'filter_response_header', attributes: { value: h.name.trim() } })),
+    });
+  }
+  respRules.forEach((rule, i) =>
+    add({
+      id: `rule:${key}:resp:${i}`,
+      kind: 'rule',
+      group: key,
+      tool: 'azion_create_response_rule',
+      label: `Regra: ${rule.name}`,
+      lookup: { tool: 'azion_list_response_rules', args: [ref(aid)], match: [{ name: rule.name }] },
+      args: [ref(aid), { active: true, ...rule }],
+    }),
+  );
+
+  return { cid, aid };
+}
+
 export function buildPlan({
   records,
   zone, // { id, domain } ou { create: true, domain }
@@ -190,7 +359,6 @@ export function buildPlan({
     return step.id;
   };
   const zoneDomain = stripDot(zone.domain).toLowerCase();
-  const { cache, headers } = options;
 
   // 0. Zona
   let zoneRef = zone.id;
@@ -213,162 +381,16 @@ export function buildPlan({
   for (const g of origins) {
     const co = { transport: 'force_https', httpPort: 80, httpsPort: 443, host: '${host}', ...connectorOptions[g.target] };
     const wo = { name: `wl-${g.key}`, certificateId: null, firewallId: null, ...workloadOptions[g.target] };
-    const cid = `connector:${g.key}`;
-    const aid = `application:${g.key}`;
     const wid = `workload:${g.key}`;
 
-    // 1. Connector
-    add({
-      id: cid,
-      kind: 'connector',
-      group: g.key,
-      tool: 'azion_create_connector',
-      label: `Connector ${g.connectorName}`,
-      lookup: { tool: 'azion_list_connectors', args: [], match: [{ name: g.connectorName }] },
-      args: [
-        {
-          name: g.connectorName,
-          type: 'http',
-          active: true,
-          attributes: {
-            addresses: [{ address: g.target, http_port: Number(co.httpPort), https_port: Number(co.httpsPort) }],
-            connection_options: {
-              transport_policy: co.transport,
-              host: co.host === 'target' ? g.target : '${host}',
-              dns_resolution: 'both',
-            },
-          },
-        },
-      ],
+    const { aid } = addDeliverySteps(add, {
+      key: g.key,
+      target: g.target,
+      domain: g.hostnames[0],
+      connector: { ...co, name: g.connectorName },
+      application: { name: `app-${g.key}` },
+      options,
     });
-
-    // 2. Application
-    const vary = cacheVaryByCookies(cache);
-    add({
-      id: aid,
-      kind: 'application',
-      group: g.key,
-      tool: 'azion_create_application',
-      label: `Application app-${g.key}`,
-      lookup: { tool: 'azion_list_applications', args: [], match: [{ name: `app-${g.key}` }] },
-      args: [
-        {
-          name: `app-${g.key}`,
-          active: true,
-          modules: {
-            cache: { enabled: true },
-            // Variar o cache por cookie exige o módulo Application Accelerator.
-            application_accelerator: { enabled: Boolean(vary) },
-          },
-        },
-      ],
-    });
-
-    // 3. Cache Settings
-    const cs = {
-      static: `cache:${g.key}:static`,
-      images: `cache:${g.key}:images`,
-      default: `cache:${g.key}:default`,
-    };
-    const addCache = (id, label, name, ttl) =>
-      add({
-        id,
-        kind: 'cache',
-        group: g.key,
-        tool: 'azion_create_cache_setting',
-        label,
-        lookup: { tool: 'azion_list_cache_settings', args: [ref(aid)], match: [{ name }] },
-        args: [ref(aid), cacheSettingBody(name, ttl, cache)],
-      });
-    addCache(cs.static, 'Cache estáticos', 'estaticos', cache.staticTtl);
-    addCache(cs.images, 'Cache imagens', 'imagens', cache.imageTtl);
-    addCache(cs.default, 'Cache padrão', 'padrao', cache.htmlTtl);
-
-    // 4. Rules Engine — Request phase
-    const reqRules = [];
-    if (headers.httpsRedirect) {
-      reqRules.push({
-        name: 'Redirect HTTP para HTTPS',
-        criteria: [[{ conditional: 'if', variable: VAR.scheme, operator: 'is_equal', argument: 'http' }]],
-        behaviors: [{ type: 'redirect_http_to_https' }],
-      });
-    }
-    reqRules.push({
-      name: 'Origem padrão',
-      criteria: [[always()]],
-      behaviors: [
-        { type: 'set_connector', attributes: { value: ref(cid) } },
-        { type: 'set_cache_policy', attributes: { value: ref(cs.default) } },
-        ...(cache.cookieMode !== 'none' ? [{ type: 'forward_cookies' }] : []),
-      ],
-    });
-    reqRules.push({
-      name: 'Cache estáticos',
-      criteria: [[{ conditional: 'if', variable: VAR.requestUri, operator: 'matches', argument: cache.staticRegex }]],
-      behaviors: [{ type: 'set_cache_policy', attributes: { value: ref(cs.static) } }],
-    });
-    reqRules.push({
-      name: 'Cache imagens',
-      criteria: [[{ conditional: 'if', variable: VAR.requestUri, operator: 'matches', argument: cache.imageRegex }]],
-      behaviors: [{ type: 'set_cache_policy', attributes: { value: ref(cs.images) } }],
-    });
-    // Até 10 critérios por grupo e 5 grupos por regra.
-    const bypass = cache.bypass.filter(Boolean);
-    for (let i = 0; i < bypass.length; i += 10) {
-      const chunk = bypass.slice(i, i + 10);
-      reqRules.push({
-        name: bypass.length > 10 ? `Bypass cache ${i / 10 + 1}` : 'Bypass cache',
-        criteria: [chunk.map((p, j) => bypassCriterion(p, j === 0 ? 'if' : 'or'))],
-        behaviors: [{ type: 'bypass_cache' }, ...(cache.cookieMode !== 'none' ? [{ type: 'forward_cookies' }] : [])],
-      });
-    }
-    reqRules.forEach((rule, i) =>
-      add({
-        id: `rule:${g.key}:req:${i}`,
-        kind: 'rule',
-        group: g.key,
-        tool: 'azion_create_request_rule',
-        label: `Regra: ${rule.name}`,
-        lookup: { tool: 'azion_list_request_rules', args: [ref(aid)], match: [{ name: rule.name }] },
-        args: [ref(aid), { active: true, ...rule }],
-      }),
-    );
-
-    // 5. Rules Engine — Response phase
-    const respRules = [];
-    if (cache.gzip) {
-      respRules.push({ name: 'Compressão Gzip', criteria: [[always()]], behaviors: [{ type: 'enable_gzip' }] });
-    }
-    const secure = headers.secure.filter((h) => h.enabled && h.name.trim());
-    for (let i = 0; i < secure.length; i += 10) {
-      respRules.push({
-        name: 'Secure headers',
-        criteria: [[always()]],
-        behaviors: secure.slice(i, i + 10).map((h) => ({
-          type: 'add_response_header',
-          attributes: { value: `${h.name.trim()}: ${h.value.replaceAll('${domain}', g.hostnames[0])}` },
-        })),
-      });
-    }
-    const filters = headers.filter.filter((h) => h.enabled && h.name.trim());
-    if (filters.length) {
-      respRules.push({
-        name: 'Filtrar headers da origem',
-        criteria: [[always()]],
-        behaviors: filters.map((h) => ({ type: 'filter_response_header', attributes: { value: h.name.trim() } })),
-      });
-    }
-    respRules.forEach((rule, i) =>
-      add({
-        id: `rule:${g.key}:resp:${i}`,
-        kind: 'rule',
-        group: g.key,
-        tool: 'azion_create_response_rule',
-        label: `Regra: ${rule.name}`,
-        lookup: { tool: 'azion_list_response_rules', args: [ref(aid)], match: [{ name: rule.name }] },
-        args: [ref(aid), { active: true, ...rule }],
-      }),
-    );
 
     // 6. Workload + deployment (Application + Firewall)
     if (wo.certificateId) {

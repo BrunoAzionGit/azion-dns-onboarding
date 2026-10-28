@@ -4,7 +4,7 @@
 
 const UPSTREAM = 'https://api.azion.com/v4';
 
-const ALLOWED = [
+export const ALLOWED = [
   ['GET', /^\/workspace\/dns\/zones$/],
   ['POST', /^\/workspace\/dns\/zones$/],
   ['GET', /^\/workspace\/dns\/zones\/\d+\/records$/],
@@ -23,12 +23,12 @@ const ALLOWED = [
   ['POST', /^\/workspace\/workloads\/\d+\/deployments$/],
 ];
 
-function corsHeaders(request, allowedOrigin) {
+function corsHeaders(request, allowedOrigin, allowed) {
   const origin = request.headers.get('Origin') || '';
   const allow = allowedOrigin === '*' || origin === allowedOrigin ? origin || allowedOrigin : '';
   return {
     ...(allow ? { 'Access-Control-Allow-Origin': allow, Vary: 'Origin' } : {}),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': [...new Set(allowed.map(([m]) => m)), 'OPTIONS'].join(', '),
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept',
     'Access-Control-Max-Age': '600',
   };
@@ -37,8 +37,9 @@ function corsHeaders(request, allowedOrigin) {
 const json = (status, body, headers) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
-export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = fetch } = {}) {
-  const cors = corsHeaders(request, allowedOrigin);
+// allowed: lista [método, regex do caminho]. O POC Deploy (repositório poc-deploy) passa a dele.
+export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = fetch, allowed = ALLOWED } = {}) {
+  const cors = corsHeaders(request, allowedOrigin, allowed);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
   const url = new URL(request.url);
@@ -46,7 +47,7 @@ export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = 
   if (!match) return json(404, { detail: 'Not found' }, cors);
   const path = match[1].replace(/\/+$/, '');
 
-  if (!ALLOWED.some(([m, re]) => m === request.method && re.test(path))) {
+  if (!allowed.some(([m, re]) => m === request.method && re.test(path))) {
     return json(403, { detail: `Operação não permitida pelo proxy: ${request.method} ${path}` }, cors);
   }
 
