@@ -10,6 +10,7 @@ import {
   relativeName,
   sanitize,
   txtRdata,
+  azionRdata,
 } from '../src/lib/planner.js';
 import { executePlan } from '../src/lib/executor.js';
 
@@ -27,6 +28,17 @@ describe('helpers', () => {
     expect(relativeName('example.com', 'example.com')).toBe('@');
     expect(relativeName('a.b.example.com', 'example.com.')).toBe('a.b');
     expect(relativeName('other.org', 'example.com')).toBeNull();
+  });
+
+  it('azionRdata tira o ponto final dos hosts, que a API recusa', () => {
+    expect(azionRdata('CNAME', 'mail.ita.locamail.com.br.')).toBe('mail.ita.locamail.com.br');
+    expect(azionRdata('ANAME', 'x.map.azionedge.net.')).toBe('x.map.azionedge.net');
+    expect(azionRdata('MX', '10 aspmx.l.google.com.')).toBe('10 aspmx.l.google.com');
+    expect(azionRdata('SRV', '10 60 5060 sip.example.org.')).toBe('10 60 5060 sip.example.org');
+    expect(azionRdata('NS', 'ns1.example-dns.net.')).toBe('ns1.example-dns.net');
+    expect(azionRdata('A', '192.0.2.1')).toBe('192.0.2.1');
+    expect(azionRdata('TXT', '"v=spf1 ~all"')).toBe('v=spf1 ~all');
+    expect(azionRdata('CAA', '0 issue "letsencrypt.org"')).toBe('0 issue "letsencrypt.org"');
   });
 
   it('txtRdata concatena strings e remove aspas', () => {
@@ -91,7 +103,7 @@ describe('buildPlan', () => {
     expect(byName('@', 'A')).toBeUndefined(); // substituído pelo ANAME
     expect(byName('@', 'AAAA')).toBeUndefined(); // conflita com o ANAME
     expect(byName('mail', 'A').rdata).toEqual(['198.51.100.5']);
-    expect(byName('@', 'MX').rdata).toEqual(['10 mail.example.com.']);
+    expect(byName('@', 'MX').rdata).toEqual(['10 mail.example.com']);
     expect(byName('s1._domainkey', 'TXT').rdata).toEqual(['k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA']);
     expect(dns.some((d) => d.type === 'NS' || d.type === 'SOA')).toBe(false);
   });
@@ -123,7 +135,7 @@ describe('executePlan', () => {
     const out = await executePlan(plan, { client, dryRun: true, onEvent: (e) => events.push(e) });
     expect(out.summary.failed).toBe(0);
     const aname = events.find((e) => e.step?.id === 'dns:@:ANAME');
-    expect(aname.payload[1].rdata[0]).toBe('<workload-192-0-2-10>.map.azionedge.net.');
+    expect(aname.payload[1].rdata[0]).toBe('<workload-192-0-2-10>.map.azionedge.net');
     expect(writes).not.toHaveBeenCalled();
   });
 
@@ -176,7 +188,7 @@ describe('executePlan', () => {
     expect(calls.some(([t, a]) => t === 'azion_create_request_rule' && a[0] === 555)).toBe(true);
     // ANAME aponta para o workload reutilizado.
     const aname = calls.find(([t, a]) => t === 'azion_create_dns_record' && a[1].type === 'ANAME');
-    expect(aname[1][1].rdata).toEqual(['abc.map.azionedge.net.']);
+    expect(aname[1][1].rdata).toEqual(['abc.map.azionedge.net']);
     // Registro existente com valor diferente não é sobrescrito.
     expect(calls.some(([t, a]) => t === 'azion_create_dns_record' && a[1].name === 'mail')).toBe(false);
     expect(events.some((e) => e.level === 'warn' && e.message.includes('DNS A mail'))).toBe(true);

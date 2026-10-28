@@ -155,6 +155,20 @@ export function txtRdata(value) {
   return parts.length ? parts.join('') : value;
 }
 
+// Posição do nome de host no rdata, por tipo (MX: "prioridade host", SRV: "prioridade peso porta host").
+const RDATA_HOST_FIELD = { CNAME: 0, ANAME: 0, NS: 0, PTR: 0, MX: 1, SRV: 3 };
+
+// rdata no formato da API: arquivos de zona escrevem hosts como FQDN absoluto ("mail.example.com."),
+// mas a API recusa o ponto final ("Please enter the domain name following the format FQDN").
+export function azionRdata(type, value) {
+  if (type === 'TXT') return txtRdata(value);
+  const field = RDATA_HOST_FIELD[type];
+  if (field === undefined) return value;
+  const parts = value.trim().split(/\s+/);
+  if (parts[field]) parts[field] = stripDot(parts[field]);
+  return parts.join(' ');
+}
+
 function cacheVaryByCookies(cache) {
   if (cache.cookieMode === 'all') return { behavior: 'all' };
   if (cache.cookieMode === 'list' && cache.cookies.length) return { behavior: 'allowlist', cookie_names: cache.cookies };
@@ -469,7 +483,7 @@ export function buildPlan({
     if (!byKey.has(key)) byKey.set(key, { name: rel, type: r.type, ttl: r.ttl, rdata: [] });
     const entry = byKey.get(key);
     entry.ttl = Math.min(entry.ttl, r.ttl);
-    entry.rdata.push(r.type === 'TXT' ? txtRdata(r.value) : r.value);
+    entry.rdata.push(azionRdata(r.type, r.value));
   }
   for (const [host, wid] of hostToWorkload) {
     const rel = relativeName(host, zoneDomain);
@@ -481,7 +495,7 @@ export function buildPlan({
       name: rel,
       type: rel === '@' ? 'ANAME' : 'CNAME',
       ttl: 300,
-      rdata: [{ ...ref(wid, 'workload_domain'), suffix: '.' }],
+      rdata: [ref(wid, 'workload_domain')],
     });
   }
   for (const rec of byKey.values()) {
