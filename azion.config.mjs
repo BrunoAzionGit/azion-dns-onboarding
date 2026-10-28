@@ -28,6 +28,9 @@ export default {
   applications: [
     {
       name: 'azion-dns-onboarding',
+      // A Function do proxy (/api/*, etapa 2) depende do módulo Functions. Sem isto, o azion deploy
+      // tenta desligar o módulo e falha com "Functions cannot be disabled as it is required by certain resources."
+      functionsEnabled: true,
       cache: [
         {
           name: 'azion-dns-onboarding',
