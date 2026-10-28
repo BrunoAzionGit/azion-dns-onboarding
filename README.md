@@ -69,6 +69,8 @@ A etapa 2 é idempotente: numa nova execução, ela só atualiza o código da Fu
 
 Rode sempre a etapa 2 depois da etapa 1. O `azion deploy` reconcilia a Application com o manifest e pode remover a instância e a regra do proxy, além de desfazer o ajuste das regras do preset.
 
+O manifest (`azion.config.mjs`) declara `functionsEnabled: true` na Application. Sem isso, um novo `azion deploy` tenta desligar o módulo Functions, que a instância do proxy usa, e falha com `Functions cannot be disabled as it is required by certain resources.`
+
 No GitHub Actions, o workflow `.github/workflows/azion-deploy.yml` é manual. Ele roda testes, a etapa 1 e a etapa 2 e usa o secret `AZION_PERSONAL_TOKEN`.
 
 ## Pontos a validar com uma conta real
