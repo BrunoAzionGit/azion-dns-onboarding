@@ -9,7 +9,7 @@ export default {
   storage: [
     {
       name: 'dns-onboarding',
-      prefix: '20261028142522',
+      prefix: '20261028192340',
       dir: './.edge/assets',
       workloadsAccess: 'read_only'
     }
@@ -21,7 +21,7 @@ export default {
       type: 'storage',
       attributes: {
         bucket: 'dns-onboarding',
-        prefix: '20261028142522'
+        prefix: '20261028192340'
       }
     }
   ],
@@ -60,7 +60,12 @@ export default {
                   argument:
                     '\\.(jpg|jpeg|png|gif|bmp|webp|svg|ico|ttf|otf|woff|woff2|eot|pdf|doc|docx|xls|xlsx|ppt|pptx|mp4|webm|mp3|wav|ogg|css|js|json|xml|html|txt|csv|zip|rar|7z|tar|gz|webmanifest|map|md|yaml|yml)$'
                 },
-                { variable: '${uri}', conditional: 'and', operator: 'does_not_match', argument: '^/api/' }
+                {
+                  variable: '${uri}',
+                  conditional: 'and',
+                  operator: 'does_not_match',
+                  argument: '^/api/'
+                }
               ]
             ],
             behaviors: [
@@ -94,7 +99,12 @@ export default {
                   operator: 'matches',
                   argument: '^\\/'
                 },
-                { variable: '${uri}', conditional: 'and', operator: 'does_not_match', argument: '^/api/' }
+                {
+                  variable: '${uri}',
+                  conditional: 'and',
+                  operator: 'does_not_match',
+                  argument: '^/api/'
+                }
               ]
             ],
             behaviors: [
