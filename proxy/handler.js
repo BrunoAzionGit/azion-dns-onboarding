@@ -34,13 +34,15 @@ function corsHeaders(request, allowedOrigin, allowed) {
   };
 }
 
+// Respostas da API nunca vão para o cache: dependem do token de quem chamou.
+const NO_STORE = { 'Cache-Control': 'no-store' };
 const json = (status, body, headers) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...NO_STORE, ...headers } });
 
 // allowed: lista [método, regex do caminho]. O POC Deploy (repositório poc-deploy) passa a dele.
 export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = fetch, allowed = ALLOWED } = {}) {
   const cors = corsHeaders(request, allowedOrigin, allowed);
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, ...NO_STORE } });
 
   const url = new URL(request.url);
   const match = url.pathname.match(/^\/api\/v4(\/.*)$/);
@@ -71,6 +73,6 @@ export async function handleRequest(request, { allowedOrigin = '*', fetchImpl = 
   } catch {
     return json(502, { detail: 'Falha ao contatar api.azion.com' }, cors);
   }
-  const headers = { ...cors, 'Content-Type': upstream.headers.get('Content-Type') || 'application/json' };
+  const headers = { ...cors, ...NO_STORE, 'Content-Type': upstream.headers.get('Content-Type') || 'application/json' };
   return new Response(await upstream.text(), { status: upstream.status, headers });
 }

@@ -50,7 +50,7 @@ npx vite --mode demo
 
 O deploy roda em duas etapas, as duas na mesma Application, com um passo antes da primeira:
 
-0. **Soltar a regra do proxy:** `scripts/deploy-proxy.mjs --detach` remove só a regra `Proxy da API v4`. A Function e a instância ficam. O `azion deploy` ordena as regras da Application usando só as do manifest, e a API recusa a ordenação se houver uma regra fora dele (`When ordering you should provide the order for all rules.`). Entre este passo e a etapa 2, `/api/*` fica fora do ar, por cerca de um minuto. A SPA continua no ar.
+0. **Soltar a regra do proxy:** `scripts/deploy-proxy.mjs --detach` remove só a regra `Proxy da API v4`. A Function e a instância ficam. O `azion deploy` ordena as regras da Application usando só as do manifest, e a API recusa a ordenação se houver uma regra fora dele (`When ordering you should provide the order for all rules.`). Entre este passo e a etapa 2, `/api/*` fica fora do ar, por cerca de um minuto. As regras da SPA ignoram `/api/*` já no manifest, então nessa janela `/api/*` não cai no Storage e nada do bucket fica em cache para essas URLs. O proxy responde com `Cache-Control: no-store`. A SPA continua no ar.
 
 1. **SPA:** `azion deploy` com o preset `react`. Ele publica `dist/` no Storage e cria as regras de assets estáticos e o fallback para `index.html`.
 2. **Proxy:** `scripts/deploy-proxy.mjs` empacota `edge/proxy-function.js` e:
