@@ -30,3 +30,13 @@ describe('proxy', () => {
     expect((await pre('https://evil.example')).headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 });
+
+describe('proxy sem cache', () => {
+  it('marca no-store na resposta repassada, nos erros e no preflight', async () => {
+    const fetchImpl = async () => new Response('{"results":[]}', { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=600' } });
+    const ok = await handleRequest(req('GET', '/api/v4/workspace/dns/zones'), { fetchImpl });
+    expect(ok.headers.get('Cache-Control')).toBe('no-store');
+    expect((await handleRequest(req('DELETE', '/api/v4/workspace/dns/zones/1'), { fetchImpl })).headers.get('Cache-Control')).toBe('no-store');
+    expect((await handleRequest(req('OPTIONS', '/api/v4/workspace/dns/zones'), { fetchImpl })).headers.get('Cache-Control')).toBe('no-store');
+  });
+});

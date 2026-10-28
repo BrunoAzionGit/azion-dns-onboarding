@@ -42,6 +42,8 @@ export default {
           }
         }
       ],
+      // As duas regras ignoram /api/* já no manifest. Assim, na janela do deploy em que a regra do proxy
+      // está solta, /api/* não cai no Storage e nenhuma resposta do bucket fica em cache para essas URLs.
       rules: {
         request: [
           {
@@ -57,7 +59,8 @@ export default {
                   operator: 'matches',
                   argument:
                     '\\.(jpg|jpeg|png|gif|bmp|webp|svg|ico|ttf|otf|woff|woff2|eot|pdf|doc|docx|xls|xlsx|ppt|pptx|mp4|webm|mp3|wav|ogg|css|js|json|xml|html|txt|csv|zip|rar|7z|tar|gz|webmanifest|map|md|yaml|yml)$'
-                }
+                },
+                { variable: '${uri}', conditional: 'and', operator: 'does_not_match', argument: '^/api/' }
               ]
             ],
             behaviors: [
@@ -90,7 +93,8 @@ export default {
                   conditional: 'if',
                   operator: 'matches',
                   argument: '^\\/'
-                }
+                },
+                { variable: '${uri}', conditional: 'and', operator: 'does_not_match', argument: '^/api/' }
               ]
             ],
             behaviors: [
