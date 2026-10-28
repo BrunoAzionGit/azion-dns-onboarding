@@ -3,7 +3,7 @@
   "bucket": "dns-onboarding",
   "preset": "react",
   "env": "production",
-  "prefix": "20261022005607",
+  "prefix": "20261028142522",
   "rotate-prefix": true,
   "not-first-run": true,
   "function": [],
@@ -45,7 +45,9 @@
   "workloads": {
     "id": 1792647073,
     "name": "azion-dns-onboarding",
-    "domains": [],
+    "domains": [
+      "onboardingdns.azion.app"
+    ],
     "url": "https://6cu00ooarbu.map.azionedge.net",
     "deployment_id": [
       {
