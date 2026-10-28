@@ -103,6 +103,14 @@ describe('buildPlan', () => {
       'Permissions-Policy: geolocation=(self "https://example.com"), microphone=()',
     );
   });
+
+  it('Forward Cookies independe dos cookies na Cache Key', () => {
+    const withCookies = (cache) =>
+      buildPlan({ records, zone: { id: 4821, domain: 'example.com' }, selected, proxiedByHost, options: { ...DEFAULT_OPTIONS, cache: { ...DEFAULT_OPTIONS.cache, ...cache } } });
+    const forwards = (p) => p.steps.find((s) => s.id === 'rule:192-0-2-10:req:1').args[1].behaviors.some((b) => b.type === 'forward_cookies');
+    expect(forwards(withCookies({ forwardCookies: true, cookieMode: 'none' }))).toBe(true);
+    expect(forwards(withCookies({ forwardCookies: false, cookieMode: 'all' }))).toBe(false);
+  });
 });
 
 describe('executePlan', () => {

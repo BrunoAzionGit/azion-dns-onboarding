@@ -3,6 +3,8 @@
 Wizard em React + Tailwind que lê um arquivo de zona DNS e provisiona na Azion, em ordem:
 Connector → Application (Cache Settings + Rules Engine) → Workload (TLS + deployment com Firewall) → registros DNS.
 
+O [POC Deploy](https://github.com/BrunoAzionGit/poc-deploy) tem repositório próprio e leva uma cópia de `src/lib` e dos painéis de cache e headers (`src/components/DeliverySettings.jsx`) em `src/shared/`. Uma correção nesses arquivos precisa ser levada para os dois repositórios.
+
 ## Rodar
 
 ```bash
@@ -40,6 +42,7 @@ npx vite --mode demo
 - Hostnames migrados viram `CNAME`, e a apex vira `ANAME`, apontando para o `workload_domain`. A/AAAA/CNAME originais desses hosts não são copiados.
 - SOA e NS da apex nunca são copiados.
 - Registros com mesmo nome e tipo viram um registro com várias entradas em `rdata`.
+- Forward Cookies (enviar cookies à origem) é independente dos cookies na Cache Key e vem ligado.
 - Cada Application recebe 8 regras: redirect HTTPS, origem padrão, cache de estáticos, cache de imagens, bypass, Gzip, secure headers e filtro de headers.
 - A execução real só é liberada depois de um dry run sem erros do mesmo plano e de uma confirmação explícita.
 

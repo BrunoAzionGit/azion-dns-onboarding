@@ -76,6 +76,11 @@ export function createAzionClient(request) {
     azion_list_request_rules: (appId) => listAll(request, `/workspace/applications/${appId}/request_rules`),
     azion_list_response_rules: (appId) => listAll(request, `/workspace/applications/${appId}/response_rules`),
     azion_list_workload_deployments: (workloadId) => listAll(request, `/workspace/workloads/${workloadId}/deployments`),
+    azion_list_network_lists: () => listAll(request, '/workspace/network_lists'),
+    azion_list_wafs: () => listAll(request, '/workspace/wafs'),
+    azion_list_firewall_rules: (firewallId) => listAll(request, `/workspace/firewalls/${firewallId}/request_rules`),
+    azion_list_sql_databases: () => listAll(request, '/workspace/sql/databases'),
+    azion_get_sql_database: (databaseId) => request('GET', `/workspace/sql/databases/${databaseId}`),
 
     // Leitura usada pelo deploy do proxy (scripts/deploy-proxy.mjs)
     azion_get_application: (appId) => request('GET', `/workspace/applications/${appId}`),
@@ -101,6 +106,22 @@ export function createAzionClient(request) {
     // `azion create workload-deployment` da CLI (strategy default com application/firewall).
     azion_create_workload_deployment: (workloadId, body) =>
       request('POST', `/workspace/workloads/${workloadId}/deployments`, body),
+
+    // Segurança (POC Deploy)
+    azion_create_waf: (body) => request('POST', '/workspace/wafs', body),
+    azion_create_firewall: (body) => request('POST', '/workspace/firewalls', body),
+    azion_create_firewall_rule: (firewallId, body) => request('POST', `/workspace/firewalls/${firewallId}/request_rules`, body),
+
+    // SQL Database (registro de POCs na conta do analista)
+    azion_create_sql_database: (body) => request('POST', '/workspace/sql/databases', body),
+    azion_execute_sql: (databaseId, statements) => request('POST', `/workspace/sql/databases/${databaseId}/query`, { statements }),
+
+    // Remoção de uma POC, na ordem inversa da criação
+    azion_delete_workload: (id) => request('DELETE', `/workspace/workloads/${id}`),
+    azion_delete_firewall: (id) => request('DELETE', `/workspace/firewalls/${id}`),
+    azion_delete_waf: (id) => request('DELETE', `/workspace/wafs/${id}`),
+    azion_delete_application: (id) => request('DELETE', `/workspace/applications/${id}`),
+    azion_delete_connector: (id) => request('DELETE', `/workspace/connectors/${id}`),
   };
 }
 
@@ -115,4 +136,7 @@ export const WRITE_TOOLS = {
   azion_create_workload: { method: 'POST', path: '/workspace/workloads' },
   azion_create_workload_deployment: { method: 'POST', path: '/workspace/workloads/{workload_id}/deployments' },
   azion_create_dns_record: { method: 'POST', path: '/workspace/dns/zones/{zone_id}/records' },
+  azion_create_waf: { method: 'POST', path: '/workspace/wafs' },
+  azion_create_firewall: { method: 'POST', path: '/workspace/firewalls' },
+  azion_create_firewall_rule: { method: 'POST', path: '/workspace/firewalls/{firewall_id}/request_rules' },
 };

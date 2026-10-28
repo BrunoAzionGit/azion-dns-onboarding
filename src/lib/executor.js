@@ -114,6 +114,13 @@ export async function executePlan(plan, { client, dryRun = true, onEvent = () =>
       continue;
     }
 
+    // Recurso que só pode ser encontrado (ex.: Network List mantida pela Azion): ausente é erro, também no dry run.
+    if (step.lookup?.mustExist) {
+      failed.add(step.id);
+      onEvent({ level: 'error', message: `${step.label}: não encontrado na conta`, ...progress });
+      continue;
+    }
+
     if (dryRun) {
       results.set(step.id, fakeResult(step));
       onEvent({ level: 'dry', message: `${step.tool} · ${step.label}`, payload: args, ...progress });
