@@ -3,16 +3,19 @@
 //
 //   AZION_TOKEN=... node scripts/deploy-proxy.mjs            # simulação (só leituras)
 //   AZION_TOKEN=... node scripts/deploy-proxy.mjs --apply    # publica
+//   AZION_TOKEN=... node scripts/deploy-proxy.mjs --detach --apply
+//       # antes da etapa 1: remove só a regra do proxy, para o azion deploy conseguir ordenar as regras
 //
 // A Application vem de azion/azion.json (escrito pela etapa 1) ou de --app-id <id>.
 // O token só é lido da variável de ambiente, nunca de argumento ou arquivo.
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { createAzionClient, createRestTransport } from '../src/lib/azionClient.js';
-import { deployProxy } from './proxyDeploy.js';
+import { deployProxy, detachProxyRule } from './proxyDeploy.js';
 
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
+const detach = args.includes('--detach');
 const appIdArg = args.includes('--app-id') ? Number(args[args.indexOf('--app-id') + 1]) : null;
 
 const token = process.env.AZION_TOKEN;
@@ -39,7 +42,9 @@ const code = bundle.outputFiles[0].text;
 const client = createAzionClient(createRestTransport({ token, baseUrl: 'https://api.azion.com/v4' }));
 
 try {
-  await deployProxy({ client, appId, appName: project.name, code, apply, log: (line) => console.log(line) });
+  const log = (line) => console.log(line);
+  if (detach) await detachProxyRule({ client, appId, appName: project.name, apply, log });
+  else await deployProxy({ client, appId, appName: project.name, code, apply, log });
 } catch (err) {
   console.error(`ERRO     ${err.message}`);
   process.exit(1);
