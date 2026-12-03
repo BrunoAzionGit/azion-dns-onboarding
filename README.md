@@ -1,9 +1,11 @@
 # Azion DNS Onboarding
 
 Wizard em React + Tailwind que lê um arquivo de zona DNS e provisiona na Azion, em ordem:
-Connector → Application (Cache Settings + Rules Engine) → Workload (TLS + deployment com Firewall) → registros DNS.
+Connector → Application (Cache Settings + Rules Engine) → WAF + Firewall da migração → Workload (TLS + deployment com Firewall) → registros DNS.
 
-O [POC Deploy](https://github.com/BrunoAzionGit/poc-deploy) tem repositório próprio e leva uma cópia de `src/lib` e dos painéis de cache e headers (`src/components/DeliverySettings.jsx`) em `src/shared/`. Uma correção nesses arquivos precisa ser levada para os dois repositórios.
+Etapas: 01 Ingestão · 02 DNS Zone · 03 Connectors · 04 Segurança · 05 Workloads · 06 Execução.
+
+O [POC Deploy](https://github.com/BrunoAzionGit/poc-deploy) tem repositório próprio e leva uma cópia de `src/lib` e dos painéis de cache e headers (`src/components/DeliverySettings.jsx`) em `src/shared/`. Uma correção nesses arquivos precisa ser levada para os dois repositórios. A etapa de Segurança (`src/lib/security.js`, `src/steps/StepSecurity.jsx`) segue a do POC Deploy (`src/lib/pocPlanner.js`, `src/steps/Security.jsx`): uma mudança nas regras vale para os dois.
 
 ## Rodar
 
@@ -46,6 +48,18 @@ npx vite --mode demo
 - Cada Application recebe 8 regras: redirect HTTPS, origem padrão, cache de estáticos, cache de imagens, bypass, Gzip, secure headers e filtro de headers.
 - A execução real só é liberada depois de um dry run sem erros do mesmo plano e de uma confirmação explícita.
 
+### Segurança (etapa 04)
+
+Mesmo Firewall do POC Deploy, **um para a zona** (`fw-<zona>`, por exemplo `fw-example-com`), com WAF do mesmo nome. Regras, nesta ordem, cada uma desligável:
+
+1. `${network}` `is_in_list` **Azion IP Tor Exit Nodes** → `drop`. A lista é da Azion e não é criada; sem ela na conta, o dry run falha.
+2. `${request_uri}` `starts_with /` → `set_rate_limit` de 100 req/s por IP. `global` soma todos os visitantes e gera aviso.
+3. `${request_uri}` `does_not_match` estáticos → `set_waf` em `logging` (o "learning" da API v4) ou `blocking`. WAF `score` 2021-Q3, ruleset 1, mesma sensibilidade para as 8 ameaças.
+
+- Debug Rules ligado por padrão. Network Shield e WAF precisam estar contratados na conta.
+- O Firewall novo vai para todo Workload sem Firewall existente escolhido na etapa 05. Se todos escolherem um existente, ou a etapa estiver desligada, nada de segurança é criado.
+- Os passos de segurança vêm antes dos Workloads no plano, e uma nova execução reaproveita o que já existe pelo nome.
+
 ## Deploy na Azion
 
 O deploy roda em duas etapas, as duas na mesma Application, com um passo antes da primeira:
@@ -84,3 +98,4 @@ Os contratos vêm da spec pública `https://api.azion.com/v4/openapi/openapi.yam
 - `POST /workspace/workloads/{id}/deployments` não está na spec. O payload segue o comando `azion create workload-deployment` da CLI.
 - Nome da apex (`@`) e formato do `rdata` de TXT (sem aspas, segmentos concatenados) nos registros DNS.
 - Brotli não tem behavior na API v4, então não é configurado.
+- Etapa de Segurança: o `argument` do `is_in_list` recebe o ID numérico da Network List, e a criação do Firewall numa conta sem Network Shield ou WAF contratado (mesmas dúvidas do POC Deploy).

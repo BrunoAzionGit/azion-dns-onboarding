@@ -13,6 +13,10 @@ import {
   azionRdata,
 } from '../src/lib/planner.js';
 import { executePlan } from '../src/lib/executor.js';
+import { createAzionClient } from '../src/lib/azionClient.js';
+import { createMockTransport } from '../src/lib/mockTransport.js';
+import { DEFAULT_SECURITY, TOR_LIST } from '../src/lib/security.js';
+import { ALLOWED } from '../proxy/handler.js';
 
 const { records } = parseZoneFile(
   readFileSync(new URL('./fixtures/example.com.cloudflare.txt', import.meta.url), 'utf8'),
@@ -198,5 +202,79 @@ describe('executePlan', () => {
   it('usa a sintaxe ${...} nas variáveis do Rules Engine', () => {
     const vars = plan.steps.filter((s) => s.kind === 'rule').flatMap((s) => s.args[1].criteria.flat().map((c) => c.variable));
     expect(new Set(vars)).toEqual(new Set(['${scheme}', '${request_uri}']));
+  });
+});
+
+describe('segurança (Firewall da migração)', () => {
+  const zone = { id: 4821, domain: 'example.com' };
+  const base = { records, zone, selected, proxiedByHost };
+  const plan = buildPlan({ ...base, security: DEFAULT_SECURITY });
+  const deployments = (p) => p.steps.filter((s) => s.tool === 'azion_create_workload_deployment');
+
+  it('cria um Firewall e um WAF para a zona, com as regras na ordem do POC Deploy', () => {
+    expect(plan.summary).toMatchObject({ firewall: 'fw-example-com', firewallRules: 3 });
+    const tools = plan.steps.filter((s) => s.group === 'security').map((s) => s.tool);
+    expect(tools).toEqual([
+      'azion_list_network_lists',
+      'azion_create_waf',
+      'azion_create_firewall',
+      'azion_create_firewall_rule',
+      'azion_create_firewall_rule',
+      'azion_create_firewall_rule',
+    ]);
+    const rules = plan.steps.filter((s) => s.kind === 'fwrule').map((s) => s.args[1]);
+    expect(rules.map((r) => r.name)).toEqual(['Bloquear rede TOR', 'Rate limit 100 req/s', 'WAF em logging']);
+    expect(rules[0].behaviors).toEqual([{ type: 'drop' }]);
+    expect(rules[2].behaviors[0].attributes).toEqual({ waf_id: { $ref: 'waf', field: 'id' }, mode: 'logging' });
+    const fw = plan.steps.find((s) => s.kind === 'firewall').args[0];
+    expect(fw).toMatchObject({ name: 'fw-example-com', debug: true, modules: { network_protection: { enabled: true }, waf: { enabled: true } } });
+    // Os passos de segurança vêm antes dos Workloads, que referenciam o Firewall.
+    const firstDeployment = plan.steps.findIndex((s) => s.tool === 'azion_create_workload_deployment');
+    expect(plan.steps.findIndex((s) => s.kind === 'firewall')).toBeLessThan(firstDeployment);
+    for (const d of deployments(plan)) expect(d.args[1].strategy.attributes.firewall).toEqual({ $ref: 'firewall', field: 'id' });
+  });
+
+  it('Firewall existente escolhido no Workload vale só para ele', () => {
+    const target = groupOrigins(records, proxiedByHost, selected)[0].target;
+    const p = buildPlan({ ...base, security: DEFAULT_SECURITY, workloadOptions: { [target]: { firewallId: 1180 } } });
+    const firewalls = deployments(p).map((d) => d.args[1].strategy.attributes.firewall);
+    expect(firewalls.filter((f) => f === 1180)).toHaveLength(1);
+    expect(firewalls.filter((f) => f?.$ref === 'firewall')).toHaveLength(firewalls.length - 1);
+  });
+
+  it('sem Workload usando o Firewall novo, ou com a etapa desligada, nada de segurança é criado', () => {
+    const all = Object.fromEntries(groupOrigins(records, proxiedByHost, selected).map((g) => [g.target, { firewallId: 1022 }]));
+    for (const p of [buildPlan({ ...base, security: DEFAULT_SECURITY, workloadOptions: all }), buildPlan({ ...base, security: { ...DEFAULT_SECURITY, enabled: false } }), buildPlan(base)]) {
+      expect(p.steps.some((s) => s.group === 'security')).toBe(false);
+      expect(p.summary.firewall).toBe(null);
+    }
+  });
+
+  it('só as regras ligadas entram; sem TOR nem rate limit, o Network Shield fica desligado', () => {
+    const p = buildPlan({ ...base, security: { ...DEFAULT_SECURITY, tor: false, rateLimit: { ...DEFAULT_SECURITY.rateLimit, enabled: false } } });
+    expect(p.steps.some((s) => s.kind === 'netlist')).toBe(false);
+    expect(p.steps.find((s) => s.kind === 'firewall').args[0].modules).toEqual({ network_protection: { enabled: false }, waf: { enabled: true } });
+    const global = buildPlan({ ...base, security: { ...DEFAULT_SECURITY, rateLimit: { ...DEFAULT_SECURITY.rateLimit, limitBy: 'global', burst: '400' } } });
+    expect(global.warnings.some((w) => w.includes('Rate limit global'))).toBe(true);
+    expect(global.steps.find((s) => s.id === 'fwrule:1').args[1].behaviors[0].attributes).toMatchObject({ limit_by: 'global', maximum_burst_size: 400 });
+  });
+
+  it('executa no mock: cria WAF, Firewall e regras e liga o Firewall aos deployments', async () => {
+    const client = createAzionClient(createMockTransport({ accountKey: `seg-${Math.random()}`, latency: 0 }));
+    const out = await executePlan(plan, { client, dryRun: false });
+    expect(out.summary.failed).toBe(0);
+    const fw = (await client.azion_list_firewalls()).find((f) => f.name === 'fw-example-com');
+    expect(fw).toBeTruthy();
+    expect((await client.azion_list_firewall_rules(fw.id)).map((r) => r.name)).toEqual(['Bloquear rede TOR', 'Rate limit 100 req/s', 'WAF em logging']);
+    const tor = (await client.azion_list_network_lists()).find((l) => l.name === TOR_LIST);
+    expect((await client.azion_list_firewall_rules(fw.id))[0].criteria[0][0].argument).toBe(tor.id);
+  });
+
+  it('o proxy libera o que a etapa de Segurança chama', () => {
+    const ok = (m, p) => ALLOWED.some(([mm, re]) => mm === m && re.test(p));
+    for (const [m, p] of [['GET', '/workspace/network_lists'], ['POST', '/workspace/wafs'], ['GET', '/workspace/wafs'], ['POST', '/workspace/firewalls'], ['POST', '/workspace/firewalls/9/request_rules'], ['GET', '/workspace/firewalls/9/request_rules']]) {
+      expect(ok(m, p), `${m} ${p}`).toBe(true);
+    }
+    expect(ok('DELETE', '/workspace/firewalls/9')).toBe(false);
   });
 });

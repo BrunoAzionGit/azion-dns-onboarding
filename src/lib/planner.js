@@ -2,6 +2,8 @@
 // O plano é uma lista de passos { id, tool, args, label, kind } em que args pode conter
 // referências { $ref: '<id do passo>', field: 'id' } resolvidas pelo executor.
 
+import { addSecuritySteps, securityName } from './security.js';
+
 export const DEFAULT_STATIC_REGEX =
   '\\.(js|css|aif|aiff|au|avi|bin|cab|carb|cct|cdf|class|doc|dcr|dtd|exe|flv|gcf|gff|grv|hdml|hqx|ini|mov|mp3|nc|pct|pdf|ppc|pws|swa|swf|txt|vbs|w32|wav|wbmp|wml|wmlc|wmls|wmlsc|xsd|zip|jxr|hdp|wdp|pict|mid|midi|ttf|eot|otf|svgz|jar)$';
 export const DEFAULT_IMAGE_REGEX = '\\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$';
@@ -365,6 +367,7 @@ export function buildPlan({
   connectorOptions = {}, // por target: { transport, httpPort, httpsPort, host }
   workloadOptions = {}, // por target: { name, certificateId, firewallId }
   options = DEFAULT_OPTIONS,
+  security = null, // src/lib/security.js: Firewall da migração para os Workloads sem Firewall escolhido
 }) {
   const steps = [];
   const warnings = [];
@@ -391,6 +394,10 @@ export function buildPlan({
 
   const origins = groupOrigins(records, proxiedByHost, selected);
   const hostToWorkload = new Map();
+
+  // Segurança: um Firewall para a zona, criado só se algum Workload for usá-lo.
+  const usesNewFirewall = origins.some((g) => !workloadOptions[g.target]?.firewallId);
+  const fwStep = usesNewFirewall ? addSecuritySteps(add, { name: securityName(zoneDomain), security, warnings }) : null;
 
   for (const g of origins) {
     const co = { transport: 'force_https', httpPort: 80, httpsPort: 443, host: '${host}', ...connectorOptions[g.target] };
@@ -451,7 +458,7 @@ export function buildPlan({
             type: 'default',
             attributes: {
               application: ref(aid),
-              ...(wo.firewallId ? { firewall: Number(wo.firewallId) } : {}),
+              ...(wo.firewallId ? { firewall: Number(wo.firewallId) } : fwStep ? { firewall: ref(fwStep) } : {}),
             },
           },
         },
@@ -520,6 +527,8 @@ export function buildPlan({
       workloads: origins.length,
       rulesPerApplication: origins.length ? steps.filter((s) => s.kind === 'rule').length / origins.length : 0,
       dnsRecords: byKey.size,
+      firewall: fwStep ? securityName(zoneDomain) : null,
+      firewallRules: steps.filter((s) => s.kind === 'fwrule').length,
       total: steps.length,
     },
   };

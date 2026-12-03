@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { MOCK, makeClient } from './lib/client.js';
 import { DEFAULT_OPTIONS, defaultProxied, isManagedByAzion } from './lib/planner.js';
+import { DEFAULT_SECURITY } from './lib/security.js';
 import Step1Ingest from './steps/Step1Ingest.jsx';
 import Step2Zone from './steps/Step2Zone.jsx';
 import Step3Origins from './steps/Step3Origins.jsx';
+import StepSecurity from './steps/StepSecurity.jsx';
 import Step4Workloads from './steps/Step4Workloads.jsx';
 import Step5Execute from './steps/Step5Execute.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
-const STEPS = ['Ingestão', 'DNS Zone', 'Connectors', 'Workloads', 'Execução'];
+const STEPS = ['Ingestão', 'DNS Zone', 'Connectors', 'Segurança', 'Workloads', 'Execução'];
 
 export default function App() {
   const [step, setStep] = useState(0);
@@ -25,6 +27,7 @@ export default function App() {
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [connectorOptions, setConnectorOptions] = useState({});
   const [workloadOptions, setWorkloadOptions] = useState({});
+  const [security, setSecurity] = useState(DEFAULT_SECURITY);
 
   const go = (n) => {
     setStep(n);
@@ -47,7 +50,7 @@ export default function App() {
     go(1);
   };
 
-  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions };
+  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security };
 
   return (
     <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
@@ -100,12 +103,13 @@ export default function App() {
             onNext={() => go(3)}
           />
         )}
-        {step === 3 && (
-          <Step4Workloads {...shared} setWorkloadOptions={setWorkloadOptions} onBack={() => go(2)} onNext={() => go(4)} />
-        )}
+        {step === 3 && <StepSecurity zone={zone} security={security} setSecurity={setSecurity} onBack={() => go(2)} onNext={() => go(4)} />}
         {step === 4 && (
-          <ErrorBoundary onBack={() => go(3)}>
-            <Step5Execute {...shared} onBack={() => go(3)} />
+          <Step4Workloads {...shared} setWorkloadOptions={setWorkloadOptions} onBack={() => go(3)} onNext={() => go(5)} />
+        )}
+        {step === 5 && (
+          <ErrorBoundary onBack={() => go(4)}>
+            <Step5Execute {...shared} onBack={() => go(4)} />
           </ErrorBoundary>
         )}
       </main>
