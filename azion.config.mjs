@@ -40,6 +40,17 @@ export default {
           edge: {
             maxAgeSeconds: 7200
           }
+        },
+        // index.html: o navegador revalida sempre (os assets têm hash no nome e ficam no cache acima).
+        // Sem isso, o navegador guardava o index antigo e não via a versão nova depois do deploy.
+        {
+          name: 'azion-dns-onboarding-html',
+          browser: {
+            maxAgeSeconds: 0
+          },
+          edge: {
+            maxAgeSeconds: 60
+          }
         }
       ],
       // As duas regras ignoram /api/* já no manifest. Assim, na janela do deploy em que a regra do proxy
@@ -58,7 +69,7 @@ export default {
                   conditional: 'if',
                   operator: 'matches',
                   argument:
-                    '\\.(jpg|jpeg|png|gif|bmp|webp|svg|ico|ttf|otf|woff|woff2|eot|pdf|doc|docx|xls|xlsx|ppt|pptx|mp4|webm|mp3|wav|ogg|css|js|json|xml|html|txt|csv|zip|rar|7z|tar|gz|webmanifest|map|md|yaml|yml)$'
+                    '\\.(jpg|jpeg|png|gif|bmp|webp|svg|ico|ttf|otf|woff|woff2|eot|pdf|doc|docx|xls|xlsx|ppt|pptx|mp4|webm|mp3|wav|ogg|css|js|json|xml|txt|csv|zip|rar|7z|tar|gz|webmanifest|map|md|yaml|yml)$'
                 },
                 {
                   variable: '${uri}',
@@ -112,6 +123,12 @@ export default {
                 type: 'set_connector',
                 attributes: {
                   value: 'azion-dns-onboarding'
+                }
+              },
+              {
+                type: 'set_cache_policy',
+                attributes: {
+                  value: 'azion-dns-onboarding-html'
                 }
               },
               {
