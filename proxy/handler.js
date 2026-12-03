@@ -11,6 +11,13 @@ export const ALLOWED = [
   ['POST', /^\/workspace\/dns\/zones\/\d+\/records$/],
   ['GET', /^\/workspace\/tls\/certificates$/],
   ['GET', /^\/workspace\/firewalls$/],
+  // Firewall da migração (etapa de Segurança): WAF, Firewall, regras e a Network List TOR da Azion (só leitura)
+  ['POST', /^\/workspace\/firewalls$/],
+  ['GET', /^\/workspace\/firewalls\/\d+\/request_rules$/],
+  ['POST', /^\/workspace\/firewalls\/\d+\/request_rules$/],
+  ['GET', /^\/workspace\/wafs$/],
+  ['POST', /^\/workspace\/wafs$/],
+  ['GET', /^\/workspace\/network_lists$/],
   ['GET', /^\/workspace\/connectors$/],
   ['POST', /^\/workspace\/connectors$/],
   ['GET', /^\/workspace\/applications$/],

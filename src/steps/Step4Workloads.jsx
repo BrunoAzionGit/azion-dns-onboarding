@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { certificateCovers, groupOrigins } from '../lib/planner.js';
+import { hasSecurityRules, securityName } from '../lib/security.js';
 import { Notice, Spinner, StepFooter } from '../components/ui.jsx';
 
 const certLabel = (c) => `${c.name}${c.validity ? ` · até ${String(c.validity).slice(0, 10)}` : ''}`;
 
-export default function Step4Workloads({ client, ingest, selected, proxiedByHost, workloadOptions, setWorkloadOptions, onBack, onNext }) {
+export default function Step4Workloads({ client, ingest, zone, selected, proxiedByHost, workloadOptions, setWorkloadOptions, security, onBack, onNext }) {
+  // Sem Firewall existente escolhido, o Workload recebe o Firewall novo da etapa de Segurança (se houver).
+  const noneLabel = hasSecurityRules(security) ? `Novo: ${securityName(zone.domain)}` : 'Nenhum';
   const origins = useMemo(() => groupOrigins(ingest.records, proxiedByHost, selected), [ingest.records, proxiedByHost, selected]);
   const [certs, setCerts] = useState(null);
   const [firewalls, setFirewalls] = useState(null);
@@ -47,7 +50,10 @@ export default function Step4Workloads({ client, ingest, selected, proxiedByHost
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-bold">Workloads, certificados e Firewall</h1>
-          <p className="muted">Um Workload por Connector. Certificado e Firewall são associados no Workload.</p>
+          <p className="muted">
+            Um Workload por Connector. Certificado e Firewall são associados no Workload.
+            {hasSecurityRules(security) && ' Escolha um Firewall existente só para o Workload que não deve usar o da etapa de Segurança.'}
+          </p>
         </div>
         {!loading && !error && origins.length > 1 && (
           <div className="card flex flex-wrap items-end gap-2.5 p-3.5">
@@ -65,7 +71,7 @@ export default function Step4Workloads({ client, ingest, selected, proxiedByHost
             <label className="flex flex-col gap-1 text-xs text-zinc-400">
               Firewall padrão
               <select className="input h-10 w-52 text-[13px]" value={defaults.firewallId} onChange={(e) => setDefaults({ ...defaults, firewallId: e.target.value })}>
-                <option value="">Nenhum</option>
+                <option value="">{noneLabel}</option>
                 {firewalls.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} · ID {f.id}
@@ -141,7 +147,7 @@ export default function Step4Workloads({ client, ingest, selected, proxiedByHost
                     </td>
                     <td className="px-5 py-4">
                       <select aria-label="Firewall" className="input h-9 w-full text-[13px]" value={o.firewallId} onChange={(e) => update(g, { firewallId: e.target.value })}>
-                        <option value="">Nenhum</option>
+                        <option value="">{noneLabel}</option>
                         {firewalls.map((f) => (
                           <option key={f.id} value={f.id}>
                             {f.name}

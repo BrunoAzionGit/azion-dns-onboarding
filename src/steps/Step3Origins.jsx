@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { groupOrigins, isOriginCandidate } from '../lib/planner.js';
-import { Notice, StepFooter } from '../components/ui.jsx';
+import { Notice, StepFooter, Toggle } from '../components/ui.jsx';
 import { CacheSettingsPanel, HeaderHardening, isValidRegex } from '../components/DeliverySettings.jsx';
 import OriginSelector from '../components/OriginSelector.jsx';
 
@@ -20,6 +20,8 @@ export default function Step3Origins({
   setOptions,
   connectorOptions,
   setConnectorOptions,
+  appDebug,
+  setAppDebug,
   onBack,
   onNext,
 }) {
@@ -120,6 +122,20 @@ export default function Step3Origins({
             );
           })}
 
+          {origins.length > 0 && (
+            <div className="card flex flex-col gap-1 p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="text-[15px] font-medium">Applications</span>
+                <span className="rounded-md bg-ink-700 px-2 py-0.5 text-xs text-zinc-400">{origins.length}</span>
+              </div>
+              <Toggle
+                checked={appDebug}
+                onChange={setAppDebug}
+                label="Debug Rules"
+                hint="Mostra no Real-Time Events quais regras do Rules Engine rodaram em cada requisição. Vale para todas as Applications da migração."
+              />
+            </div>
+          )}
         </section>
 
         <CacheSettingsPanel options={options} setOptions={setOptions} />

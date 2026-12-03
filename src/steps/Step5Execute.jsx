@@ -14,19 +14,30 @@ const LEVEL = {
   done: { tag: 'FIM', cls: 'text-brand-soft' },
 };
 
-const KIND_LABEL = { connector: 'Connector', application: 'Application', cache: 'Cache', rule: 'Regra', workload: 'Workload', dns: 'DNS' };
+const KIND_LABEL = {
+  connector: 'Connector',
+  application: 'Application',
+  cache: 'Cache',
+  rule: 'Regra',
+  workload: 'Workload',
+  dns: 'DNS',
+  firewall: 'Firewall',
+  waf: 'WAF',
+  fwrule: 'Regra FW',
+  netlist: 'Network List',
+};
 
 function Tag({ kind }) {
   return <span className="rounded bg-ink-700 px-1.5 py-0.5 font-sans text-[11px] text-zinc-400">{KIND_LABEL[kind]}</span>;
 }
 
-export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, onBack }) {
+export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, onBack }) {
   const plan = useMemo(() => {
     const wo = Object.fromEntries(
       Object.entries(workloadOptions).map(([k, v]) => [k, { ...v, certificateId: v.certificateId || null, firewallId: v.firewallId || null }]),
     );
-    return buildPlan({ records: ingest.records, zone, selected, proxiedByHost, connectorOptions, workloadOptions: wo, options });
-  }, [ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions]);
+    return buildPlan({ records: ingest.records, zone, selected, proxiedByHost, connectorOptions, workloadOptions: wo, options, security, applicationDebug: appDebug });
+  }, [ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug]);
   const planKey = useMemo(() => JSON.stringify(plan.steps), [plan]);
 
   const [mode, setMode] = useState('dry');
@@ -95,8 +106,26 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
           <p className="muted">
             {plan.summary.total} chamadas · {plan.summary.connectors} Connector(s) · {plan.summary.rulesPerApplication} regras por Application ·{' '}
             {plan.summary.dnsRecords} registros DNS em {zone.create ? `nova zona ${zone.domain}` : zone.domain}
+            {plan.summary.firewall ? ` · Firewall com ${plan.summary.firewallRules} regras` : ''}
           </p>
         </div>
+
+        {plan.summary.firewall && (
+          <div className="card flex flex-col gap-1.5 p-4 font-mono text-xs">
+            <div className="flex items-center gap-2">
+              <Tag kind="firewall" /> {plan.summary.firewall}
+              <span className="text-zinc-400">· {security.debug ? 'debug on' : 'debug off'}</span>
+            </div>
+            {plan.steps
+              .filter((s) => s.kind === 'fwrule')
+              .map((s) => (
+                <div key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-4">
+                  <span className="text-zinc-600">├</span>
+                  <Tag kind="fwrule" /> {s.args[1].name}
+                </div>
+              ))}
+          </div>
+        )}
 
         {groups.map((g) => {
           const rules = g.steps.filter((s) => s.kind === 'rule');
@@ -111,13 +140,16 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-4">
                 <span className="text-zinc-600">└</span>
                 <Tag kind="application" /> app-{g.key}
-                <span className="text-zinc-400">· 3 cache settings · {rules.length} regras</span>
+                <span className="text-zinc-400">
+                  · 3 cache settings · {rules.length} regras · {appDebug ? 'debug on' : 'debug off'}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-8">
                 <span className="text-zinc-600">└</span>
                 <Tag kind="workload" /> {wl.args[0].name}
                 <span className="text-zinc-400">
-                  · {wl.args[0].tls ? 'TLS próprio' : 'TLS Azion'} · {dep.args[1].strategy.attributes.firewall ? 'Firewall' : 'sem Firewall'}
+                  · {wl.args[0].tls ? 'TLS próprio' : 'TLS Azion'} ·{' '}
+                  {dep.args[1].strategy.attributes.firewall?.$ref ? plan.summary.firewall : dep.args[1].strategy.attributes.firewall ? `Firewall ${dep.args[1].strategy.attributes.firewall}` : 'sem Firewall'}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 pl-12">
