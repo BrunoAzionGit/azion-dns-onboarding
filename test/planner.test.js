@@ -288,3 +288,13 @@ describe('Debug Rules das Applications', () => {
     for (const p of [buildPlan({ ...base, applicationDebug: false }), buildPlan(base)]) expect(apps(p).some((a) => 'debug' in a)).toBe(false);
   });
 });
+
+describe('Application Accelerator', () => {
+  it('sai ligado em toda Application, mesmo sem variar o cache por cookie (forward_cookies depende dele)', () => {
+    const plan = buildPlan({ records, zone: { id: 4821, domain: 'example.com' }, selected, proxiedByHost });
+    const apps = plan.steps.filter((s) => s.tool === 'azion_create_application').map((s) => s.args[0]);
+    expect(apps.length).toBeGreaterThan(0);
+    for (const a of apps) expect(a.modules.application_accelerator).toEqual({ enabled: true });
+    expect(plan.steps.some((s) => s.kind === 'rule' && s.args[1].behaviors.some((b) => b.type === 'forward_cookies'))).toBe(true);
+  });
+});

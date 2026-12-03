@@ -228,7 +228,6 @@ export function addDeliverySteps(add, { key, target, domain, connector, applicat
   });
 
   // 2. Application
-  const vary = cacheVaryByCookies(cache);
   add({
     id: aid,
     kind: 'application',
@@ -243,8 +242,9 @@ export function addDeliverySteps(add, { key, target, domain, connector, applicat
         ...(application.debug ? { debug: true } : {}),
         modules: {
           cache: { enabled: true },
-          // Variar o cache por cookie exige o módulo Application Accelerator.
-          application_accelerator: { enabled: Boolean(vary) },
+          // Sempre ligado: forward_cookies (ligado por padrão), variar o cache por cookie e outras regras
+          // dependem do módulo. Desligado, a criação dessas regras falha. O módulo pode gerar custo de uso.
+          application_accelerator: { enabled: true },
         },
       },
     ],

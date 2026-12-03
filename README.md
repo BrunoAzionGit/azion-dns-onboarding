@@ -47,6 +47,7 @@ npx vite --mode demo
 - Forward Cookies (enviar cookies à origem) é independente dos cookies na Cache Key e vem ligado.
 - Cada Application recebe 8 regras: redirect HTTPS, origem padrão, cache de estáticos, cache de imagens, bypass, Gzip, secure headers e filtro de headers.
 - Debug Rules nas Applications vem ligado (etapa 03), como no POC Deploy: o Real-Time Events mostra quais regras rodaram.
+- Toda Application sai com o módulo **Application Accelerator** ligado (`modules.application_accelerator.enabled: true`). Forward Cookies, que vem ligado, e o cache variando por cookie dependem dele: sem o módulo, a criação dessas regras falha. O módulo pode gerar custo de uso na conta.
 - A execução real só é liberada depois de um dry run sem erros do mesmo plano e de uma confirmação explícita.
 
 ### Segurança (etapa 04)
