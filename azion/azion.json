@@ -3,7 +3,7 @@
   "bucket": "dns-onboarding",
   "preset": "react",
   "env": "production",
-  "prefix": "20261203033737",
+  "prefix": "20261203034136",
   "rotate-prefix": true,
   "not-first-run": true,
   "function": [],
@@ -40,6 +40,10 @@
     {
       "id": 371747,
       "name": "azion-dns-onboarding"
+    },
+    {
+      "id": 397321,
+      "name": "azion-dns-onboarding-html"
     }
   ],
   "workloads": {
