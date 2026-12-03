@@ -278,3 +278,13 @@ describe('segurança (Firewall da migração)', () => {
     expect(ok('DELETE', '/workspace/firewalls/9')).toBe(false);
   });
 });
+
+describe('Debug Rules das Applications', () => {
+  const base = { records, zone: { id: 4821, domain: 'example.com' }, selected, proxiedByHost };
+  const apps = (p) => p.steps.filter((s) => s.tool === 'azion_create_application').map((s) => s.args[0]);
+
+  it('ligado, todas as Applications saem com debug; desligado ou omitido, nenhuma', () => {
+    expect(apps(buildPlan({ ...base, applicationDebug: true })).every((a) => a.debug === true)).toBe(true);
+    for (const p of [buildPlan({ ...base, applicationDebug: false }), buildPlan(base)]) expect(apps(p).some((a) => 'debug' in a)).toBe(false);
+  });
+});

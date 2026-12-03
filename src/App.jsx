@@ -28,6 +28,8 @@ export default function App() {
   const [connectorOptions, setConnectorOptions] = useState({});
   const [workloadOptions, setWorkloadOptions] = useState({});
   const [security, setSecurity] = useState(DEFAULT_SECURITY);
+  // Debug Rules nas Applications, ligado por padrão como no POC Deploy.
+  const [appDebug, setAppDebug] = useState(true);
 
   const go = (n) => {
     setStep(n);
@@ -50,7 +52,7 @@ export default function App() {
     go(1);
   };
 
-  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security };
+  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug };
 
   return (
     <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
@@ -99,6 +101,7 @@ export default function App() {
             setProxiedByHost={setProxiedByHost}
             setOptions={setOptions}
             setConnectorOptions={setConnectorOptions}
+            setAppDebug={setAppDebug}
             onBack={() => go(1)}
             onNext={() => go(3)}
           />

@@ -31,13 +31,13 @@ function Tag({ kind }) {
   return <span className="rounded bg-ink-700 px-1.5 py-0.5 font-sans text-[11px] text-zinc-400">{KIND_LABEL[kind]}</span>;
 }
 
-export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, onBack }) {
+export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, onBack }) {
   const plan = useMemo(() => {
     const wo = Object.fromEntries(
       Object.entries(workloadOptions).map(([k, v]) => [k, { ...v, certificateId: v.certificateId || null, firewallId: v.firewallId || null }]),
     );
-    return buildPlan({ records: ingest.records, zone, selected, proxiedByHost, connectorOptions, workloadOptions: wo, options, security });
-  }, [ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security]);
+    return buildPlan({ records: ingest.records, zone, selected, proxiedByHost, connectorOptions, workloadOptions: wo, options, security, applicationDebug: appDebug });
+  }, [ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug]);
   const planKey = useMemo(() => JSON.stringify(plan.steps), [plan]);
 
   const [mode, setMode] = useState('dry');
@@ -140,7 +140,9 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-4">
                 <span className="text-zinc-600">└</span>
                 <Tag kind="application" /> app-{g.key}
-                <span className="text-zinc-400">· 3 cache settings · {rules.length} regras</span>
+                <span className="text-zinc-400">
+                  · 3 cache settings · {rules.length} regras · {appDebug ? 'debug on' : 'debug off'}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-8">
                 <span className="text-zinc-600">└</span>

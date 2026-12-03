@@ -46,6 +46,7 @@ npx vite --mode demo
 - Registros com mesmo nome e tipo viram um registro com várias entradas em `rdata`.
 - Forward Cookies (enviar cookies à origem) é independente dos cookies na Cache Key e vem ligado.
 - Cada Application recebe 8 regras: redirect HTTPS, origem padrão, cache de estáticos, cache de imagens, bypass, Gzip, secure headers e filtro de headers.
+- Debug Rules nas Applications vem ligado (etapa 03), como no POC Deploy: o Real-Time Events mostra quais regras rodaram.
 - A execução real só é liberada depois de um dry run sem erros do mesmo plano e de uma confirmação explícita.
 
 ### Segurança (etapa 04)

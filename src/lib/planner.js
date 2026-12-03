@@ -368,6 +368,7 @@ export function buildPlan({
   workloadOptions = {}, // por target: { name, certificateId, firewallId }
   options = DEFAULT_OPTIONS,
   security = null, // src/lib/security.js: Firewall da migração para os Workloads sem Firewall escolhido
+  applicationDebug = false, // Debug Rules nas Applications
 }) {
   const steps = [];
   const warnings = [];
@@ -409,7 +410,7 @@ export function buildPlan({
       target: g.target,
       domain: g.hostnames[0],
       connector: { ...co, name: g.connectorName },
-      application: { name: `app-${g.key}` },
+      application: { name: `app-${g.key}`, debug: applicationDebug },
       options,
     });
 
