@@ -1,6 +1,7 @@
 // Etapa de segurança: o mesmo Firewall do POC Deploy (repositório poc-deploy, src/steps/Security.jsx),
 // um para a zona inteira. Vale para os Workloads que não tiverem um Firewall existente escolhido.
 import { Notice, Segmented, StepFooter, Toggle } from '../components/ui.jsx';
+import { API_VERSIONS } from '../lib/apiVersion.js';
 import { isValidRegex } from '../components/DeliverySettings.jsx';
 import { DEFAULT_WAF_EXCLUDE, TOR_LIST, securityName } from '../lib/security.js';
 
@@ -37,7 +38,8 @@ function RuleCard({ index, title, enabled, onToggle, criteria, behavior, childre
   );
 }
 
-export default function StepSecurity({ zone, security, setSecurity, onBack, onNext }) {
+export default function StepSecurity({ zone, apiVersion, security, setSecurity, onBack, onNext }) {
+  const unsupported = !!apiVersion && !API_VERSIONS[apiVersion]?.supported;
   const name = securityName(zone.domain);
   const { rateLimit: rl, waf } = security;
   const setRl = (patch) => setSecurity({ ...security, rateLimit: { ...rl, ...patch } });
@@ -69,6 +71,11 @@ export default function StepSecurity({ zone, security, setSecurity, onBack, onNe
             </div>
           </div>
 
+          {unsupported && (
+            <Notice>
+              A conta usa a {API_VERSIONS[apiVersion]?.label || apiVersion}. Por enquanto só zonas e registros DNS são criados nela; o Firewall ainda não é suportado e fica de fora.
+            </Notice>
+          )}
           {!on && <Notice tone="info">Nenhum Firewall novo. Na etapa de Workloads dá para associar um Firewall que já existe na conta.</Notice>}
           {on && (
             <>

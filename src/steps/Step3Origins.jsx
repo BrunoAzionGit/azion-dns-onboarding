@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { groupOrigins, isOriginCandidate } from '../lib/planner.js';
 import { Notice, StepFooter, Toggle } from '../components/ui.jsx';
+import { API_VERSIONS } from '../lib/apiVersion.js';
 import { CacheSettingsPanel, HeaderHardening, isValidRegex } from '../components/DeliverySettings.jsx';
 import OriginSelector from '../components/OriginSelector.jsx';
 
@@ -22,10 +23,12 @@ export default function Step3Origins({
   setConnectorOptions,
   appDebug,
   setAppDebug,
+  apiVersion,
   onBack,
   onNext,
 }) {
   const { records } = ingest;
+  const unsupported = !!apiVersion && !API_VERSIONS[apiVersion]?.supported;
   const origins = useMemo(() => groupOrigins(records, proxiedByHost, selected), [records, proxiedByHost, selected]);
   const candidates = records.filter((r) => isOriginCandidate(r) && selected.has(r.id));
   const notProxied = candidates.filter((r) => !proxiedByHost[r.name]);
@@ -59,6 +62,11 @@ export default function Step3Origins({
             </div>
           </div>
 
+          {unsupported && (
+            <Notice>
+              A conta usa a {API_VERSIONS[apiVersion]?.label || apiVersion}. Por enquanto só zonas e registros DNS são criados nela; deixe os hostnames como não proxied (Connectors e Applications ainda não são suportados).
+            </Notice>
+          )}
           {origins.length === 0 && <Notice>Nenhum registro marcado para virar Connector. Só os registros DNS serão criados.</Notice>}
 
           {origins.map((g) => {

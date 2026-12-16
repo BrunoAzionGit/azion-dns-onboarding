@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { certificateCovers, groupOrigins } from '../lib/planner.js';
 import { hasSecurityRules, securityName } from '../lib/security.js';
 import { Notice, Spinner, StepFooter } from '../components/ui.jsx';
+import { API_VERSIONS } from '../lib/apiVersion.js';
 
 const certLabel = (c) => `${c.name}${c.validity ? ` · até ${String(c.validity).slice(0, 10)}` : ''}`;
 
-export default function Step4Workloads({ client, ingest, zone, selected, proxiedByHost, workloadOptions, setWorkloadOptions, security, onBack, onNext }) {
+export default function Step4Workloads({ client, ingest, zone, selected, proxiedByHost, workloadOptions, setWorkloadOptions, security, apiVersion, onBack, onNext }) {
+  // Conta v6: certificados e Firewalls ficam na API v6, que este app ainda não usa. Não consulta.
+  const unsupported = !!apiVersion && !API_VERSIONS[apiVersion]?.supported;
   // Sem Firewall existente escolhido, o Workload recebe o Firewall novo da etapa de Segurança (se houver).
   const noneLabel = hasSecurityRules(security) ? `Novo: ${securityName(zone.domain)}` : 'Nenhum';
   const origins = useMemo(() => groupOrigins(ingest.records, proxiedByHost, selected), [ingest.records, proxiedByHost, selected]);
@@ -15,6 +18,7 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
   const [defaults, setDefaults] = useState({ certificateId: '', firewallId: '' });
 
   useEffect(() => {
+    if (unsupported) return undefined;
     let alive = true;
     Promise.all([client.azion_list_certificates(), client.azion_list_firewalls()])
       .then(([c, f]) => {
@@ -26,7 +30,7 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
     return () => {
       alive = false;
     };
-  }, [client]);
+  }, [client, unsupported]);
 
   const certById = (id) => certs?.find((c) => String(c.id) === String(id));
   const optsFor = (g) => ({ name: `wl-${g.key}`, certificateId: '', firewallId: '', ...workloadOptions[g.target] });
@@ -43,7 +47,7 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
 
   const names = origins.map((g) => optsFor(g).name.trim());
   const namesOk = names.every((n) => n.length > 0 && n.length <= 100) && new Set(names).size === names.length;
-  const loading = !error && (certs == null || firewalls == null);
+  const loading = !unsupported && !error && (certs == null || firewalls == null);
 
   return (
     <div className="flex flex-col gap-5">
@@ -55,7 +59,7 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
             {hasSecurityRules(security) && ' Escolha um Firewall existente só para o Workload que não deve usar o da etapa de Segurança.'}
           </p>
         </div>
-        {!loading && !error && origins.length > 1 && (
+        {!unsupported && !loading && !error && origins.length > 1 && (
           <div className="card flex flex-wrap items-end gap-2.5 p-3.5">
             <label className="flex flex-col gap-1 text-xs text-zinc-400">
               Certificado padrão
@@ -86,6 +90,12 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
         )}
       </div>
 
+      {unsupported && (
+        <Notice>
+          A conta usa a {API_VERSIONS[apiVersion]?.label || apiVersion}. Por enquanto só zonas e registros DNS são criados nela; Workloads, certificados e Firewall ainda não são suportados.
+          {origins.length > 0 && ' Volte à etapa 03 e deixe os hostnames como não proxied.'}
+        </Notice>
+      )}
       {error && <Notice tone="error">Falha ao consultar certificados e firewalls: {error}</Notice>}
       {loading && (
         <span className="flex items-center gap-2 text-sm text-zinc-400">
@@ -94,7 +104,7 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
       )}
       {origins.length === 0 && <Notice>Nenhum Workload será criado: não há hostnames proxied.</Notice>}
 
-      {!loading && !error && origins.length > 0 && (
+      {!unsupported && !loading && !error && origins.length > 0 && (
         <section className="card overflow-x-auto">
           <table className="w-full min-w-[960px] text-[13px]">
             <thead>
