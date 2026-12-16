@@ -9,7 +9,7 @@ export default {
   storage: [
     {
       name: 'dns-onboarding',
-      prefix: '20261216011828',
+      prefix: '20261216013834',
       dir: './.edge/assets',
       workloadsAccess: 'read_only'
     }
@@ -21,7 +21,7 @@ export default {
       type: 'storage',
       attributes: {
         bucket: 'dns-onboarding',
-        prefix: '20261216011828'
+        prefix: '20261216013834'
       }
     }
   ],
