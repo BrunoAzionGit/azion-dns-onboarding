@@ -10,6 +10,7 @@ import StepSecurity from './steps/StepSecurity.jsx';
 import Step4Workloads from './steps/Step4Workloads.jsx';
 import Step5Execute from './steps/Step5Execute.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { CommunityBrand, CommunityFooter } from './components/Community.jsx';
 
 const STEPS = ['Ingestão', 'DNS Zone', 'Connectors', 'Segurança', 'Workloads', 'Execução'];
 
@@ -62,14 +63,12 @@ export default function App() {
   const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion };
 
   return (
-    <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
+    <div className="flex min-h-screen flex-col bg-ink-900 font-sans text-zinc-100">
       <header className="sticky top-0 z-10 border-b border-header-border bg-header">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <div className="flex items-center gap-2.5 text-[15px] font-semibold">
-            <span className="h-[22px] w-[22px] rounded-md bg-brand" aria-hidden="true" />
-            DNS Onboarding
+          <CommunityBrand appName="DNS Onboarding">
             {MOCK && <span className="rounded-md bg-violet-950 px-2 py-0.5 text-xs font-medium text-violet-300">modo demo</span>}
-          </div>
+          </CommunityBrand>
           <nav aria-label="Etapas" className="flex flex-wrap gap-1">
             {STEPS.map((label, i) => (
               <button
@@ -91,7 +90,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-8">
         {step === 0 && <Step1Ingest initialToken={token} initialInfo={tokenInfo} onDone={onIngested} />}
         {step === 1 && (
           <Step2Zone
@@ -123,6 +122,7 @@ export default function App() {
           </ErrorBoundary>
         )}
       </main>
+      <CommunityFooter repository="https://github.com/BrunoAzionGit/azion-dns-onboarding" />
     </div>
   );
 }
