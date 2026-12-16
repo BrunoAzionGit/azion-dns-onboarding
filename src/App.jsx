@@ -18,6 +18,8 @@ export default function App() {
 
   // O token vive só neste estado: nunca vai para storage, URL ou logs.
   const [token, setToken] = useState('');
+  // Conta e versão da API do token (client ID, v4/v6), da tela de ingestão.
+  const [tokenInfo, setTokenInfo] = useState(null);
   const client = useMemo(() => (token ? makeClient(token) : null), [token]);
 
   const [ingest, setIngest] = useState(null); // { format, fileName, records, warnings, origin }
@@ -37,8 +39,9 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const onIngested = (result, newToken) => {
+  const onIngested = (result, newToken, info) => {
     setToken(newToken);
+    setTokenInfo(info || null);
     setIngest(result);
     const { records } = result;
     setSelected(new Set(records.filter((r) => !isManagedByAzion(r, result.origin || '')).map((r) => r.id)));
@@ -56,7 +59,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
-      <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-header-border bg-header">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
           <div className="flex items-center gap-2.5 text-[15px] font-semibold">
             <span className="h-[22px] w-[22px] rounded-md bg-brand" aria-hidden="true" />
@@ -73,7 +76,7 @@ export default function App() {
                 aria-current={i === step ? 'step' : undefined}
                 aria-label={`Etapa ${i + 1}: ${label}`}
                 className={`flex items-center gap-2 rounded-full px-3 py-2 text-[13px] transition disabled:cursor-not-allowed ${
-                  i === step ? 'bg-brand text-ink-900' : i <= maxStep ? 'text-zinc-100 hover:bg-ink-700' : 'text-zinc-500'
+                  i === step ? 'bg-brand text-white' : i <= maxStep ? 'text-zinc-100 hover:bg-ink-700' : 'text-zinc-500'
                 }`}
               >
                 <span className="font-mono">0{i + 1}</span>
@@ -85,7 +88,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
-        {step === 0 && <Step1Ingest initialToken={token} onDone={onIngested} />}
+        {step === 0 && <Step1Ingest initialToken={token} initialInfo={tokenInfo} onDone={onIngested} />}
         {step === 1 && (
           <Step2Zone
             {...shared}
@@ -112,7 +115,7 @@ export default function App() {
         )}
         {step === 5 && (
           <ErrorBoundary onBack={() => go(4)}>
-            <Step5Execute {...shared} onBack={() => go(4)} />
+            <Step5Execute {...shared} apiVersion={tokenInfo?.api?.version} onBack={() => go(4)} />
           </ErrorBoundary>
         )}
       </main>

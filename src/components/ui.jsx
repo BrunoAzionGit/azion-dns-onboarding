@@ -30,7 +30,7 @@ export function Checkbox({ checked, onChange, label, disabled, className = '' })
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        checked ? 'border-brand bg-brand text-ink-900' : 'border-zinc-600 bg-transparent'
+        checked ? 'border-brand bg-brand text-white' : 'border-zinc-600 bg-transparent'
       } ${className}`}
     >
       {checked && <Icon d={icons.check} className="h-3 w-3" strokeWidth={3.5} />}

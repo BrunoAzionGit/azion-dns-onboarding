@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react';
-import { MOCK, makeClient } from '../lib/client.js';
+import { MOCK, inspectToken } from '../lib/client.js';
+import { API_VERSIONS, describeAccount } from '../lib/apiVersion.js';
 import { FORMATS, parseZoneFile } from '../lib/parsers.js';
 import { Icon, Notice, Spinner, icons } from '../components/ui.jsx';
 
 const MAX_FILE = 5 * 1024 * 1024;
 
-export default function Step1Ingest({ initialToken, onDone }) {
+export default function Step1Ingest({ initialToken, initialInfo, onDone }) {
   const [token, setToken] = useState(initialToken || (MOCK ? 'demo' : ''));
   const [tokenState, setTokenState] = useState(initialToken ? 'ok' : 'idle'); // idle | checking | ok | error
   const [tokenError, setTokenError] = useState('');
+  // { api: { version, detected, reason }, account } da conta do token (docs/api-versions.md)
+  const [tokenInfo, setTokenInfo] = useState(initialToken ? initialInfo || null : null);
   const [format, setFormat] = useState('cloudflare');
   const [origin, setOrigin] = useState('');
   const [file, setFile] = useState(null); // { name, size, text }
@@ -20,7 +23,8 @@ export default function Step1Ingest({ initialToken, onDone }) {
     setTokenState('checking');
     setTokenError('');
     try {
-      await makeClient(token.trim()).azion_validate_token();
+      const info = await inspectToken(token.trim());
+      setTokenInfo(info);
       setTokenState('ok');
       return true;
     } catch (err) {
@@ -53,7 +57,7 @@ export default function Step1Ingest({ initialToken, onDone }) {
         setError('Não foi possível descobrir o domínio da zona. Preencha o campo "Domínio da zona".');
         return;
       }
-      onDone({ ...result, format, fileName: file.name }, token.trim());
+      onDone({ ...result, format, fileName: file.name }, token.trim(), tokenInfo);
     } finally {
       setBusy(false);
     }
@@ -81,6 +85,7 @@ export default function Step1Ingest({ initialToken, onDone }) {
               onChange={(e) => {
                 setToken(e.target.value);
                 setTokenState('idle');
+                setTokenInfo(null);
               }}
               placeholder="azion…"
               className="input flex-1 font-mono"
@@ -90,11 +95,18 @@ export default function Step1Ingest({ initialToken, onDone }) {
             </button>
           </div>
           {tokenState === 'ok' && (
-            <span className="flex items-center gap-1.5 text-sm text-green-400">
+            <span className="flex items-center gap-1.5 text-sm text-success">
               <Icon d={icons.check} className="h-3.5 w-3.5" strokeWidth={2.5} /> Token válido
+              {tokenInfo && <span className="text-zinc-400">· {describeAccount(tokenInfo.account, tokenInfo.api)}</span>}
             </span>
           )}
-          {tokenState === 'error' && <span className="text-sm text-red-300">{tokenError}</span>}
+          {tokenState === 'ok' && tokenInfo && !API_VERSIONS[tokenInfo.api.version]?.supported && (
+            <Notice>
+              Esta conta usa a {API_VERSIONS[tokenInfo.api.version]?.label || tokenInfo.api.version}. Zonas e registros DNS funcionam; Connectors, Applications, Firewall e
+              Workloads ainda não. Deixe os hostnames como não proxied: a execução recusa planos com esses recursos.
+            </Notice>
+          )}
+          {tokenState === 'error' && <span className="text-sm text-danger">{tokenError}</span>}
         </div>
 
         <div className="flex flex-col gap-2.5">

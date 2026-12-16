@@ -115,15 +115,30 @@ function runSql(db, statement) {
   throw new Error(`SQL não suportado no modo demo: ${sql.slice(0, 60)}`);
 }
 
-export function createMockTransport({ latency = 120, accountKey = 'demo' } = {}) {
+// apiVersion: a versão que este transporte chama. Um token com "v6" no nome é uma conta v6:
+// a outra versão recusa as rotas de configuração com 400/10111, como a API real (DNS responde nas duas).
+export function createMockTransport({ latency = 120, accountKey = 'demo', apiVersion = 'v4' } = {}) {
   const acc = account(accountKey);
   let nextId = 90000 + accounts.size * 10000 + Object.values(acc.lists).flat().length;
   const sleep = () => new Promise((r) => setTimeout(r, latency));
   const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
+  const accountVersion = /v6/i.test(accountKey) ? 'v6' : 'v4';
+  const unavailable = () =>
+    Object.assign(new Error(`The Edge API ${apiVersion} feature is not available.`), {
+      status: 400,
+      body: { errors: [{ status: '400', code: '10111', title: 'Feature Not Available', detail: `The Edge API ${apiVersion} feature is not available.` }] },
+    });
 
   return async function request(method, path, body) {
     await sleep();
     const clean = path.split('?')[0];
+    if (apiVersion !== accountVersion && clean.startsWith('/workspace/') && !clean.startsWith('/workspace/dns/')) throw unavailable();
+
+    if (method === 'GET' && clean === '/iam/account') {
+      // Cada token é uma conta: um client_id estável de 5 caracteres a partir da chave.
+      const code = [...accountKey].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(-4);
+      return { id: 1000 + accounts.size, client_id: `${code}x`, name: `Conta ${accountKey}` };
+    }
 
     const query = clean.match(/^\/workspace\/sql\/databases\/(\d+)\/query$/);
     if (query && method === 'POST') {
