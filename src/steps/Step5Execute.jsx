@@ -2,15 +2,19 @@ import { useMemo, useRef, useState } from 'react';
 import { buildPlan } from '../lib/planner.js';
 import { executePlan } from '../lib/executor.js';
 import { Checkbox, Icon, Notice, Segmented, Spinner, icons } from '../components/ui.jsx';
+import { API_VERSIONS } from '../lib/apiVersion.js';
+
+// Passos que funcionam em qualquer versão da API: o DNS responde na v4 também para conta v6 (docs/api-versions.md).
+const ANY_VERSION_TOOLS = new Set(['azion_create_dns_zone', 'azion_create_dns_record']);
 
 const LEVEL = {
   info: { tag: 'INFO', cls: 'text-blue-400' },
   dry: { tag: 'DRY', cls: 'text-violet-300' },
-  ok: { tag: 'OK', cls: 'text-green-400' },
+  ok: { tag: 'OK', cls: 'text-success' },
   warn: { tag: 'WARN', cls: 'text-amber-400' },
   skip: { tag: 'SKIP', cls: 'text-zinc-400' },
   reuse: { tag: 'REUSO', cls: 'text-sky-300' },
-  error: { tag: 'ERRO', cls: 'text-red-400' },
+  error: { tag: 'ERRO', cls: 'text-danger' },
   done: { tag: 'FIM', cls: 'text-brand-soft' },
 };
 
@@ -31,7 +35,7 @@ function Tag({ kind }) {
   return <span className="rounded bg-ink-700 px-1.5 py-0.5 font-sans text-[11px] text-zinc-400">{KIND_LABEL[kind]}</span>;
 }
 
-export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, onBack }) {
+export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion, onBack }) {
   const plan = useMemo(() => {
     const wo = Object.fromEntries(
       Object.entries(workloadOptions).map(([k, v]) => [k, { ...v, certificateId: v.certificateId || null, firewallId: v.firewallId || null }]),
@@ -51,7 +55,9 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
   const logRef = useRef(null);
 
   const dryRunValid = dryRunKey === planKey;
-  const canRun = !running && (mode === 'dry' || (dryRunValid && confirmed && !liveDone));
+  // Conta numa versão da API ainda não suportada: só planos de DNS passam (dry run incluído, que já lê a conta).
+  const unsupported = apiVersion && !API_VERSIONS[apiVersion]?.supported ? plan.steps.filter((s) => !ANY_VERSION_TOOLS.has(s.tool)) : [];
+  const canRun = !running && !unsupported.length && (mode === 'dry' || (dryRunValid && confirmed && !liveDone));
 
   const run = async () => {
     const dryRun = mode === 'dry';
@@ -208,6 +214,12 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
               </button>
             )}
           </div>
+          {unsupported.length > 0 && (
+            <Notice>
+              A conta usa a {API_VERSIONS[apiVersion]?.label || apiVersion}, ainda não suportada para Connectors, Applications, Firewall e Workloads ({unsupported.length}{' '}
+              passo(s) deste plano). Volte e deixe os hostnames como não proxied para migrar só o DNS.
+            </Notice>
+          )}
           {mode === 'live' && !dryRunValid && <Notice>Rode o dry run deste plano sem erros antes de executar na conta.</Notice>}
           {mode === 'live' && dryRunValid && !liveDone && (
             <label className="flex cursor-pointer items-start gap-3 text-[13px] text-zinc-300">

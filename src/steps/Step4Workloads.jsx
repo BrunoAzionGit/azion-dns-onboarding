@@ -169,8 +169,8 @@ export default function Step4Workloads({ client, ingest, zone, selected, proxied
         <div className="card flex flex-col gap-2 p-4">
           <span className="text-sm font-semibold">Protocolos do Workload</span>
           <div className="flex flex-wrap gap-1.5 font-mono text-xs">
-            <span className="rounded-md bg-green-950 px-2.5 py-1 text-green-400">HTTP 80</span>
-            <span className="rounded-md bg-green-950 px-2.5 py-1 text-green-400">HTTPS 443</span>
+            <span className="rounded-md bg-green-950 px-2.5 py-1 text-success">HTTP 80</span>
+            <span className="rounded-md bg-green-950 px-2.5 py-1 text-success">HTTPS 443</span>
             <span className="rounded-md bg-ink-700 px-2.5 py-1 text-zinc-400">TLS ≥ 1.2</span>
           </div>
         </div>

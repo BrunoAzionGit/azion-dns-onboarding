@@ -65,6 +65,8 @@ export function createAzionClient(request) {
   return {
     // Leitura
     azion_validate_token: () => request('GET', '/workspace/dns/zones?page_size=1'),
+    // Conta dona do token: { id, client_id, name, ... }. Não diz de qual pessoa é.
+    azion_get_account: () => request('GET', '/iam/account'),
     azion_list_dns_zones: () => listAll(request, '/workspace/dns/zones'),
     azion_list_dns_records: (zoneId) => listAll(request, `/workspace/dns/zones/${zoneId}/records`),
     azion_list_certificates: () => listAll(request, '/workspace/tls/certificates'),

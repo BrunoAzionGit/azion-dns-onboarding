@@ -220,7 +220,7 @@ export function HeaderHardening({ options, setOptions, sampleDomain, domainHint 
             <div className="flex flex-col gap-0.5 rounded-lg bg-ink-950 p-3 font-mono text-[11px] leading-relaxed">
               <span className="text-zinc-400">HTTP/2 200</span>
               {preview.map((p) => (
-                <span key={p.line} className={`truncate ${p.removed ? 'text-red-400 line-through' : p.added ? 'text-green-400' : 'text-zinc-400'}`}>
+                <span key={p.line} className={`truncate ${p.removed ? 'text-danger line-through' : p.added ? 'text-success' : 'text-zinc-400'}`}>
                   {p.added ? '+ ' : ''}
                   {p.line}
                 </span>

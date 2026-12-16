@@ -62,6 +62,10 @@ Mesmo Firewall do POC Deploy, **um para a zona** (`fw-<zona>`, por exemplo `fw-e
 - O Firewall novo vai para todo Workload sem Firewall existente escolhido na etapa 05. Se todos escolherem um existente, ou a etapa estiver desligada, nada de segurança é criado.
 - Os passos de segurança vêm antes dos Workloads no plano, e uma nova execução reaproveita o que já existe pelo nome.
 
+## Versões da API (v4 e v6)
+
+Toda conta nova da Azion nasce na API v6. A tela de token mostra o client ID e a versão da API da conta. Em conta v6, zonas e registros DNS funcionam; Connectors, Applications, Firewall e Workloads ainda não, e a execução recusa planos com esses recursos. Como a detecção funciona, o que já foi testado e o que a v6 muda: [docs/api-versions.md](docs/api-versions.md).
+
 ## Deploy na Azion
 
 O deploy roda em duas etapas, as duas na mesma Application, com um passo antes da primeira:

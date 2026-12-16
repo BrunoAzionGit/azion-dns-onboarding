@@ -184,7 +184,7 @@ export default function Step2Zone({ client, ingest, zone, setZone, selected, set
                       <td className="px-5 py-2">
                         <span
                           className={`rounded-md px-2 py-0.5 text-xs ${
-                            isManaged ? 'bg-ink-700 text-zinc-400' : on ? 'bg-green-950 text-green-400' : 'bg-ink-700 text-zinc-400'
+                            isManaged ? 'bg-ink-700 text-zinc-400' : on ? 'bg-green-950 text-success' : 'bg-ink-700 text-zinc-400'
                           }`}
                         >
                           {isManaged ? 'Ignorado' : on ? 'Importar' : 'Excluído'}
