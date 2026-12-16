@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MOCK, makeClient } from './lib/client.js';
 import { DEFAULT_OPTIONS, defaultProxied, isManagedByAzion } from './lib/planner.js';
 import { DEFAULT_SECURITY } from './lib/security.js';
+import { API_VERSIONS } from './lib/apiVersion.js';
 import Step1Ingest from './steps/Step1Ingest.jsx';
 import Step2Zone from './steps/Step2Zone.jsx';
 import Step3Origins from './steps/Step3Origins.jsx';
@@ -46,7 +47,9 @@ export default function App() {
     const { records } = result;
     setSelected(new Set(records.filter((r) => !isManagedByAzion(r, result.origin || '')).map((r) => r.id)));
     const proxied = {};
-    for (const r of records) if (defaultProxied(r, records, result.origin)) proxied[r.name] = true;
+    // Conta numa versão da API ainda não suportada (v6): começa só com DNS, nenhum hostname proxied.
+    const dnsOnly = info?.api && !API_VERSIONS[info.api.version]?.supported;
+    if (!dnsOnly) for (const r of records) if (defaultProxied(r, records, result.origin)) proxied[r.name] = true;
     setProxiedByHost(proxied);
     setZone(null);
     setConnectorOptions({});
@@ -55,7 +58,8 @@ export default function App() {
     go(1);
   };
 
-  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug };
+  const apiVersion = tokenInfo?.api?.version;
+  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion };
 
   return (
     <div className="min-h-screen bg-ink-900 font-sans text-zinc-100">
@@ -109,13 +113,13 @@ export default function App() {
             onNext={() => go(3)}
           />
         )}
-        {step === 3 && <StepSecurity zone={zone} security={security} setSecurity={setSecurity} onBack={() => go(2)} onNext={() => go(4)} />}
+        {step === 3 && <StepSecurity zone={zone} apiVersion={apiVersion} security={security} setSecurity={setSecurity} onBack={() => go(2)} onNext={() => go(4)} />}
         {step === 4 && (
           <Step4Workloads {...shared} setWorkloadOptions={setWorkloadOptions} onBack={() => go(3)} onNext={() => go(5)} />
         )}
         {step === 5 && (
           <ErrorBoundary onBack={() => go(4)}>
-            <Step5Execute {...shared} apiVersion={tokenInfo?.api?.version} onBack={() => go(4)} />
+            <Step5Execute {...shared} onBack={() => go(4)} />
           </ErrorBoundary>
         )}
       </main>
