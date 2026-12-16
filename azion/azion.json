@@ -3,7 +3,7 @@
   "bucket": "dns-onboarding",
   "preset": "react",
   "env": "production",
-  "prefix": "20261203034136",
+  "prefix": "20261216011828",
   "rotate-prefix": true,
   "not-first-run": true,
   "function": [],
