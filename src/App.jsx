@@ -12,6 +12,8 @@ import Step5Execute from './steps/Step5Execute.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { CommunityBrand, CommunityFooter } from './components/Community.jsx';
 
+const NO_PROXIED = {};
+
 const STEPS = ['Ingestão', 'DNS Zone', 'Connectors', 'Segurança', 'Workloads', 'Execução'];
 
 export default function App() {
@@ -34,6 +36,8 @@ export default function App() {
   const [security, setSecurity] = useState(DEFAULT_SECURITY);
   // Debug Rules nas Applications, ligado por padrão como no POC Deploy.
   const [appDebug, setAppDebug] = useState(true);
+  // "Importar apenas DNS": pula Connectors, Segurança e Workloads e cria só a zona e os registros.
+  const [dnsOnly, setDnsOnly] = useState(false);
 
   const go = (n) => {
     setStep(n);
@@ -55,12 +59,14 @@ export default function App() {
     setZone(null);
     setConnectorOptions({});
     setWorkloadOptions({});
+    setDnsOnly(false);
     setMaxStep(1);
     go(1);
   };
 
   const apiVersion = tokenInfo?.api?.version;
-  const shared = { client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion };
+  // Só DNS: nenhum hostname proxied no plano, sem mexer nas escolhas feitas (voltam se seguir o fluxo completo).
+  const shared = { client, ingest, zone, selected, proxiedByHost: dnsOnly && step === 5 ? NO_PROXIED : proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion };
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-900 font-sans text-zinc-100">
@@ -74,7 +80,7 @@ export default function App() {
               <button
                 key={label}
                 type="button"
-                disabled={i > maxStep}
+                disabled={i > maxStep || (dnsOnly && i >= 2 && i <= 4)}
                 onClick={() => go(i)}
                 aria-current={i === step ? 'step' : undefined}
                 aria-label={`Etapa ${i + 1}: ${label}`}
@@ -98,7 +104,14 @@ export default function App() {
             setZone={setZone}
             setSelected={setSelected}
             onBack={() => go(0)}
-            onNext={() => go(2)}
+            onNext={() => {
+              setDnsOnly(false);
+              go(2);
+            }}
+            onDnsOnly={() => {
+              setDnsOnly(true);
+              go(5);
+            }}
           />
         )}
         {step === 2 && (
@@ -117,8 +130,8 @@ export default function App() {
           <Step4Workloads {...shared} setWorkloadOptions={setWorkloadOptions} onBack={() => go(3)} onNext={() => go(5)} />
         )}
         {step === 5 && (
-          <ErrorBoundary onBack={() => go(4)}>
-            <Step5Execute {...shared} onBack={() => go(4)} />
+          <ErrorBoundary onBack={() => go(dnsOnly ? 1 : 4)}>
+            <Step5Execute {...shared} dnsOnly={dnsOnly} onBack={() => go(dnsOnly ? 1 : 4)} />
           </ErrorBoundary>
         )}
       </main>

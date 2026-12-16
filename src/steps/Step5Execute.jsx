@@ -35,7 +35,7 @@ function Tag({ kind }) {
   return <span className="rounded bg-ink-700 px-1.5 py-0.5 font-sans text-[11px] text-zinc-400">{KIND_LABEL[kind]}</span>;
 }
 
-export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion, onBack }) {
+export default function Step5Execute({ client, ingest, zone, selected, proxiedByHost, options, connectorOptions, workloadOptions, security, appDebug, apiVersion, dnsOnly, onBack }) {
   const plan = useMemo(() => {
     const wo = Object.fromEntries(
       Object.entries(workloadOptions).map(([k, v]) => [k, { ...v, certificateId: v.certificateId || null, firewallId: v.firewallId || null }]),
@@ -115,6 +115,10 @@ export default function Step5Execute({ client, ingest, zone, selected, proxiedBy
             {plan.summary.firewall ? ` · Firewall com ${plan.summary.firewallRules} regras` : ''}
           </p>
         </div>
+
+        {dnsOnly && (
+          <Notice tone="info">Importar apenas DNS: só a zona e os registros são criados. Connectors, Segurança e Workloads ficaram de fora; para incluí-los, volte e use Continuar.</Notice>
+        )}
 
         {plan.summary.firewall && (
           <div className="card flex flex-col gap-1.5 p-4 font-mono text-xs">

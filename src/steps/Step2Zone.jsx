@@ -4,7 +4,7 @@ import { Checkbox, Notice, Spinner, StepFooter } from '../components/ui.jsx';
 
 const NEW_ZONE = '__new__';
 
-export default function Step2Zone({ client, ingest, zone, setZone, selected, setSelected, onBack, onNext }) {
+export default function Step2Zone({ client, ingest, zone, setZone, selected, setSelected, onBack, onNext, onDnsOnly }) {
   const { records, warnings, origin } = ingest;
   const [zones, setZones] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -197,7 +197,17 @@ export default function Step2Zone({ client, ingest, zone, setZone, selected, set
             </table>
           </div>
         </div>
-        <StepFooter onBack={onBack} onNext={onNext} nextDisabled={!zone || nSelected === 0} />
+        <StepFooter onBack={onBack} onNext={onNext} nextDisabled={!zone || nSelected === 0}>
+          <button
+            type="button"
+            onClick={onDnsOnly}
+            disabled={!zone || nSelected === 0}
+            className="btn-ghost"
+            title="Cria só a zona e os registros DNS, sem Connectors, Firewall e Workloads"
+          >
+            Importar apenas DNS
+          </button>
+        </StepFooter>
       </section>
     </div>
   );
